@@ -1224,6 +1224,14 @@ public partial class MushTownGame
         if (!name.StartsWith("cpap1-", StringComparison.Ordinal)) return;
         if (_mapSession.Id == PapulatusData.LobbyMap && name.Contains("lobby", StringComparison.Ordinal))
         {
+            if (name.StartsWith("cpap1-lobby-gate", StringComparison.Ordinal))
+            {
+                var gate = _mapSession.Map.Portals.Single(p => IsPapulatusEntrance(_mapSession.Id, p));
+                (_mover.X, _mover.Y) = (gate.X, gate.Y);
+                SnapCamera();
+                if (name == "cpap1-lobby-gate-entry") ActivatePortal(gate);
+                return;
+            }
             _mover.X = -60;
             _mover.Y = -544;
             SnapCamera();

@@ -51,7 +51,23 @@ public static class PapulatusData
     // --- CPAP-2 Room Mechanisms (from assets/papulatus/config.json & 220080300.json) ---
     public readonly record struct CraneSpec(
         string Tag, int X, int Y, int MoveBoundY,
-        int IdleUpMs, int MoveDownMs, int IdleDownMs, int MoveUpMs, int HoldMs, int ReleaseMs);
+        int IdleUpMs, int MoveDownMs, int IdleDownMs, int MoveUpMs, int HoldMs, int ReleaseMs)
+    {
+        public (int X, int Y) Head(int offsetY) => (X + CraneTweezerBaseX, Y + offsetY + CraneTweezerBaseY);
+
+        public bool Catches(int offsetY, CharaBox body)
+        {
+            var (x, y) = Head(offsetY);
+            return body.Meets(x + CraneLtX, y + CraneLtY, x + CraneRbX, y + CraneRbY);
+        }
+
+        // WZ gives the mouth, not a player anchor. Centre the standing hit box in it.
+        public (int X, int Y) HeldFeet(int offsetY)
+        {
+            var (x, y) = Head(offsetY);
+            return (x + (CraneLtX + CraneRbX) / 2, y + (CraneLtY + CraneRbY + (int)CharaBox.StandH) / 2);
+        }
+    }
 
     public readonly record struct LaserObjSpec(int Index, string Tag, int X, int Y, float AngleBaseDeg, float AnglePerSecDeg);
     public readonly record struct LaserPairSpec(int Index, int Obj0, int Obj1, int DurationMs);

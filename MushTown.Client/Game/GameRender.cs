@@ -81,6 +81,7 @@ public partial class MushTownGame
         {
             int rx = (int)Math.Floor(r.Death.Dead ? r.Death.X : r.X);
             int ry = (int)Math.Floor(r.Death.Dead ? r.Death.GroundY : r.Y);
+            if (!r.Death.Dead && PapulatusHeldFeet(r.Id) is { } feet) (rx, ry) = feet;
             var plate = r.Owner.Get<PlateArt>()!; // spawn always hangs one
             AddPetDraws(charDraws, r.Owner.Get<PeerPets>()!.Views, ry); // his pets follow his feet (T-20261212142743)
             if (!r.Death.Dead)
@@ -165,7 +166,9 @@ public partial class MushTownGame
         foreach (var draw in ActorOrder.BackToFront(npcDraws)) draw();
         DrawMapFront();
         foreach (var draw in ActorOrder.BackToFront(behindDraws)) draw();
+        DrawPapulatusCranes(front: false);
         foreach (var draw in ActorOrder.BackToFront(charDraws)) draw(); // the player, peers and pets
+        DrawPapulatusCranes(front: true);
         // The mobs, over the characters. The arms (8800103..8800110) draw before the body (8800102), so the arm roots hide behind it
         // (T-20261222174839), and the summons (8800111..8800116) draw over the body — the same order every frame, spawn fade included; inside one
         // rank the mobs keep uid order.

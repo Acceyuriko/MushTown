@@ -655,8 +655,8 @@ public static partial class Export
                 }
             }
 
-        // reactors: Chaos Zakum altar (type 100 item drop), CRA battle maps (type 9 click/hit reactors), and Chaos Papulatus (2201004 + visual 2208005..011).
-        if ((mapId == ZakumChaosMap || mapId == PapulatusData.BattleMap || (CraData.IsBattleMap(mapId) && scene.Nodes["reactor"] is { Nodes.Count: > 0 }))
+        // reactors: Chaos Zakum altar (type 100 item drop), CRA battle maps (type 9 click/hit reactors), and Chaos Papulatus (lobby gate 2208001..003, 2201004 + visual 2208005..011).
+        if ((mapId == ZakumChaosMap || PapulatusData.IsPapulatusMap(mapId) || (CraData.IsBattleMap(mapId) && scene.Nodes["reactor"] is { Nodes.Count: > 0 }))
             && !ExportReactors(root, scene, map, outDir, saved))
             return null;
 
@@ -901,7 +901,8 @@ public static partial class Export
             int evState = ev == null ? -1 : Int(ev, "state", -1);
             bool isItemReactor = evType == 100 && evState == 1;
             bool isHitReactor = CraData.IsBattleMap(map.MapId) && evType == 9 && evState >= 1;
-            bool isVisualReactor = map.MapId == PapulatusData.BattleMap && PapulatusData.IsVisualReactor(id);
+            bool isVisualReactor = map.MapId == PapulatusData.BattleMap && PapulatusData.IsVisualReactor(id)
+                || map.MapId == PapulatusData.LobbyMap && id is >= 2208001 and <= 2208003;
             if (!isItemReactor && !isHitReactor && !isVisualReactor)
             {
                 Console.WriteLine($"map {map.MapId}: reactor {id}: unsupported stage-0 event (type {evType}, state {evState})");

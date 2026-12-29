@@ -58,7 +58,7 @@ public sealed class PapulatusMechanismsTests
 
         // Crane E0: x=930, y=-423, moveBoundY=270, idleUp=3000, moveDown=900, idleDown=800, hold=2000, release=700
         var spec = PapulatusData.Cranes[0];
-        float targetY = spec.Y + spec.MoveBoundY + 80; // inside crane claw box (lt.y=35..rb.y=125)
+        float targetY = spec.Head(spec.MoveBoundY).Y + 80; // inside crane claw box (lt.y=35..rb.y=125)
         var players = new List<(int, int, float, float)> { (1, PapulatusData.BattleMap, spec.X, targetY + 30) };
 
         world.Tick(spec.IdleUpMs, players);
@@ -179,5 +179,57 @@ public sealed class PapulatusMechanismsTests
         CollectionAssert.AreEqual(ev.RoulettePcts, back.RoulettePcts);
         Assert.AreEqual(ev.BombLeftMs, back.BombLeftMs);
         Assert.AreEqual(ev.BombResult, back.BombResult);
+    }
+
+    [TestMethod]
+    public void AllSixCranes_UseTweezerBaseAndInclusiveCharacterBox_AtBothExtremes()
+    {
+        foreach (var spec in PapulatusData.Cranes)
+            foreach (int offset in new[] { 0, spec.MoveBoundY })
+            {
+                var (x, y) = spec.Head(offset);
+                Assert.AreEqual((spec.X, spec.Y + offset + 50), (x, y));
+                Assert.AreEqual((x + 5, y + 105), spec.HeldFeet(offset));
+                Assert.IsTrue(spec.Catches(offset, CharaBox.At(x - 54 - CharaBox.StandHalfW, y + 35)));
+                Assert.IsFalse(spec.Catches(offset, CharaBox.At(x - 55 - CharaBox.StandHalfW, y + 35)));
+                Assert.IsFalse(spec.Catches(offset, CharaBox.At(x, y + 34)));
+                Assert.IsTrue(spec.Catches(offset, CharaBox.At(x + 64 + CharaBox.ProneHalfW, y + 125 + CharaBox.ProneH, true)));
+                Assert.IsFalse(spec.Catches(offset, CharaBox.At(x, y + 126 + CharaBox.ProneH, true)));
+            }
+    }
+
+    [TestMethod]
+    public void Crane_GrabsAtBodyEdge_AndReleasesOnDeath()
+    {
+        using var assets = CreatePapulatusAssets();
+        var (world, fight) = StartPhase1(assets);
+        var (x, y) = PapulatusData.Cranes[0].Head(0);
+        var players = new List<(int, int, float, float)> { (1, PapulatusData.BattleMap, x + 72, y + 170) };
+        world.Tick(50, players);
+        Assert.IsTrue(fight.IsPlayerGrabbed(1));
+        world.SetDead(1, true);
+        world.Tick(50, players);
+        Assert.IsFalse(fight.IsPlayerGrabbed(1));
+        Assert.AreEqual(-1, fight.ToRoomEvent().CraneHolders[0]);
+    }
+
+    [TestMethod]
+    public void ActivePair_RotatesAndClipsAtFirstBody_ThenTimesOut()
+    {
+        using var assets = CreatePapulatusAssets();
+        var (world, fight) = StartPhase1(assets);
+        world.ActivatePapulatusLaserPair(fight, 2);
+        var origin = PapulatusData.LaserObjs[4];
+        world.Tick(100, [(1, PapulatusData.BattleMap, origin.X + 150, origin.Y + 38)]);
+        Assert.AreEqual(3f, fight.LaserAngle0, 0.01f);
+        Assert.AreEqual(299f, fight.LaserAngle1, 0.01f);
+        Assert.AreEqual(1, fight.LaserBlock0);
+        var ray = PapulatusData.LaserWorldSegment(origin, fight.LaserAngle0, fight.LaserLen0);
+        Assert.AreEqual(origin.X + 150, ray.EndX, 1f);
+        Assert.AreEqual(origin.Y + 8, ray.EndY, 1f);
+        fight.LaserTimeLeftMs = 100;
+        world.Tick(100, [(1, PapulatusData.BattleMap, origin.X + 150, origin.Y + 38)]);
+        Assert.AreEqual(-1, fight.ActiveLaserPair);
+        Assert.AreEqual(-1, fight.LaserBlock0);
     }
 }

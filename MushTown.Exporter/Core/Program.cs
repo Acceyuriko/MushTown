@@ -212,6 +212,7 @@ using MushTown.Exporter;
 //             (assets/bossparty.json: families, difficulties, and the Move page's order, quest lines, required items and
 //             counts) come from `panel boss`, the boss entry maps and their return maps (lists/maps.json) from
 //             `export`, and their bgm from `sound`. Rerun all three after pulling it.
+//   cpap - rerun for the Papulatus lobby gate, light and lamp (2208001..003).
 //   panel boss - rerun for the Papulatus entry portrait (assets/ui/bossenter_mob_22.png).
 //   panel boss - the Boss Entry window (UIBossEnter.img/main, T-20261220103747): assets/ui/bossenter_bg.png, the
 //             five difficulty buttons in four states (bossenter_diff_<0..4>_{n,h,d,c}.png), the entry, close,

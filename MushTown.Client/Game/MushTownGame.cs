@@ -682,7 +682,6 @@ public partial class MushTownGame : Game
         if (_combat.Fighter.FamiliarDue && !_combat.Death.Dead) PayoutFamiliar(); // the Familiar bonus recovery
         for (int i = 0; i < _combat.Fighter.PoisonDue; i++) PoisonHurts();
         StepHazardsAndDebuffs(dtMs, !blocked);
-        UpdatePapulatusCraneHold(dtMs);
         StepPrincessNoTrigrams(dtMs, !blocked);
         StepUserEffects(dtMs);
         PetPotionTick(); // the pets' registered potions (a dead character drinks nothing)
@@ -786,6 +785,7 @@ public partial class MushTownGame : Game
         TreeUpdate.UpdateObject(_world, dt);
         StepAfterTree(dt);
         SweepAndLand();
+        UpdatePapulatusCraneHold(dtMs);
         HoldInHand(); // after the feet and the arms have stepped, before the State goes out
         // the pose frame and the camera are final here: the State below carries them (and the new map, if a portal fired)
         _combat.StepFrame(_mover, dtMs, HurtFrame(), action => Delays(action, Chara?.Skin ?? 0, Chara?.Hair ?? ItemData.DefaultHair), PoseFrame);
@@ -924,6 +924,12 @@ public partial class MushTownGame : Game
             ReseedPortalState();
             ShowWindow(HotkeyAction.BossEnter); // official lobby script portal in01 (testGotoBigBoss) opens Boss Entry
         }
+        else if (IsPapulatusEntrance(_mapSession.Id, travel))
+        {
+            _mover.OnTravel();
+            ReseedPortalState();
+            _bossEnterWindow.OpenForFamily(PapulatusData.Family);
+        }
         else if (CraData.PortalFamily(_mapSession.Id, travel.Pn) is > 0 and var craFamily)
         {
             _mover.OnTravel();
@@ -956,6 +962,9 @@ public partial class MushTownGame : Game
         else SwitchMap(travel.Tm, travel.Tn);
     }
 
+    private static bool IsPapulatusEntrance(int mapId, PortalItem portal) =>
+        mapId == PapulatusData.LobbyMap && portal.Pt == 7 && portal.Pn == "in00";
+
     // Shared portal predicate setup for both EnterMap and direct-to-lobby login (FinishEnterGame).
     internal void SyncPortalPredicates(int mapId)
     {
@@ -965,6 +974,7 @@ public partial class MushTownGame : Game
                 ? CraData.IsVonBonPortalOpen(p.Pn, _bossFlags)
                 : mapId != CygnusData.BanishMap || CygnusData.IsBanishPortalOpen(p.Pn, _bossFlags);
         _mover.ScriptPortal = p => (mapId == GolluxData.LobbyMap && p.Pn == "in01")
+            || IsPapulatusEntrance(mapId, p)
             || CraData.PortalFamily(mapId, p.Pn) != 0
             || CygnusData.PortalFamily(mapId, p.Pn) != 0
             || (mapId == CraData.VonBonMap && p.Pn.StartsWith("Pt", StringComparison.Ordinal));
@@ -989,11 +999,7 @@ public partial class MushTownGame : Game
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
         if (_mapSession.Id == PapulatusData.BattleMap && mapId != PapulatusData.BattleMap)
-        {
-            _cpapRoom = null;
-            _lastBombResult = 0;
-            _cpapTpFxMs = 0;
-        }
+            ClearPapulatusRoom();
         if (CygnusData.IsBattleOrBanishMap(_mapSession.Id) && !CygnusData.IsBattleOrBanishMap(mapId))
         {
             _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);

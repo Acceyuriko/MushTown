@@ -14,8 +14,11 @@ public partial class MushTownGame
     private UiFramesData? _cpapTweezerIdleBack;
     private UiFramesData? _cpapTweezerHoldFront;
     private UiFramesData? _cpapTweezerHoldBack;
-    private readonly Dictionary<int, UiFramesData> _cpapLaserRepeat = new();
-    private readonly Dictionary<int, UiFramesData> _cpapLaserBlocked = new();
+    private readonly int[] _cpapHoldAt = new int[PapulatusData.Cranes.Length];
+    private readonly Dictionary<(int type, string part), UiFramesData> _cpapLasers = new();
+    private PapulatusRoomEvent? _cpapClosingLaser;
+    private int _cpapLaserAt;
+    private readonly int[] _cpapBlockedAt = new int[2];
     private readonly List<string> _cpapExplosionFrames = new();
     private readonly List<string> _cpapCurseIcons = new();
     private readonly List<string> _cpapCurseDigits = new();
@@ -32,10 +35,14 @@ public partial class MushTownGame
 
     private int LocalPlayerId => _network.Client?.PlayerId ?? 0;
 
-    internal bool IsGrabbedByPapulatusCrane =>
-        _mapSession.Id == PapulatusData.BattleMap
-        && _cpapRoom is { CraneHolders: { } holders }
-        && Array.IndexOf(holders, LocalPlayerId) >= 0;
+    private (int X, int Y)? PapulatusHeldFeet(int id)
+    {
+        if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { } room) return null;
+        int i = Array.IndexOf(room.CraneHolders, id);
+        return i < 0 ? null : PapulatusData.Cranes[i].HeldFeet(room.CraneYs[i]);
+    }
+
+    internal bool IsGrabbedByPapulatusCrane => !_combat.Death.Dead && PapulatusHeldFeet(LocalPlayerId) != null;
 
     internal bool TryUsePapulatusTimeGate()
     {
@@ -53,24 +60,41 @@ public partial class MushTownGame
 
     private void UpdatePapulatusCraneHold(float dtMs = 0f)
     {
+        if (_cpapClosingLaser != null && TimeMs - _cpapLaserAt >= _cpapLasers[(0, "deactivate")].Frames.Sum(f => f.Delay))
+            _cpapClosingLaser = null;
         if (_cpapTpFxMs > 0) _cpapTpFxMs = Math.Max(0, _cpapTpFxMs - (int)dtMs);
-        if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { CraneHolders: { } holders, CraneYs: { } ys }) return;
-        int idx = Array.IndexOf(holders, LocalPlayerId);
-        if (idx < 0 || idx >= PapulatusData.Cranes.Length) return;
-        var spec = PapulatusData.Cranes[idx];
-        int offY = idx < ys.Length ? ys[idx] : 0;
-        _mover.X = spec.X + PapulatusData.CraneTweezerBaseX;
-        _mover.Y = spec.Y + offY + PapulatusData.CraneTweezerBaseY;
+        if (_combat.Death.Dead || PapulatusHeldFeet(LocalPlayerId) is not { } feet) return;
+        (_mover.X, _mover.Y) = feet;
         _mover.Vx = 0;
         _mover.Vy = 0;
         _mover.Ground = null;
         _mover.Climb = null;
     }
 
+    private void ClearPapulatusRoom()
+    {
+        _cpapRoom = null;
+        _cpapClosingLaser = null;
+        _lastBombResult = 0;
+        _cpapTpFxMs = 0;
+    }
+
     private void ApplyPapulatusRoom(PapulatusRoomEvent e)
     {
         if (e.Map != _mapSession.Id) return;
+        int now = (int)TimeMs;
+        for (int i = 0; i < e.CraneHolders.Length; i++)
+            if (e.CraneHolders[i] >= 0 && (_cpapRoom is not { } previous || previous.CraneHolders[i] != e.CraneHolders[i]))
+                _cpapHoldAt[i] = now;
+        if (_cpapRoom?.LaserPair != e.LaserPair)
+        {
+            _cpapClosingLaser = e.LaserPair < 0 && _cpapRoom is { LaserPair: >= 0 } old ? old : null;
+            _cpapLaserAt = now;
+        }
+        if (_cpapRoom?.LaserBlock0 != e.LaserBlock0) _cpapBlockedAt[0] = now;
+        if (_cpapRoom?.LaserBlock1 != e.LaserBlock1) _cpapBlockedAt[1] = now;
         _cpapRoom = e;
+        UpdatePapulatusCraneHold();
         if (e.BombResult != _lastBombResult)
         {
             _lastBombResult = e.BombResult;
@@ -99,11 +123,9 @@ public partial class MushTownGame
         _cpapTweezerIdleBack = Sequence("crane_tweezer_idle_back");
         _cpapTweezerHoldFront = Sequence("crane_tweezer_hold_front");
         _cpapTweezerHoldBack = Sequence("crane_tweezer_hold_back");
-        for (int t = 0; t < 4; t++)
-        {
-            _cpapLaserRepeat[t] = Sequence($"laser_type_{t}_repeat");
-            _cpapLaserBlocked[t] = Sequence($"laser_type_{t}_blocked");
-        }
+        for (int t = 0; t < 2; t++)
+            foreach (string part in new[] { "activate", "repeat_back", "repeat", "repeat_front", "deactivate", "blocked" })
+                _cpapLasers[(t, part)] = Sequence($"laser_type_{t}_{part}");
 
         void Folder(string key, params (string sub, List<string> frames)[] groups)
         {
@@ -123,49 +145,63 @@ public partial class MushTownGame
         return _cpapImages = paths.Distinct().ToArray();
     }
 
+    // Hold closes once, then repeats from WZ repeatFrame=7. A negative repeat stops at the end.
+    internal static UiFrame? PapulatusFrame(UiFramesData seq, int ms, int repeat)
+    {
+        int total = seq.Frames.Sum(f => f.Delay);
+        if (ms >= total)
+        {
+            if (repeat < 0) return null;
+            int intro = seq.Frames.Take(repeat).Sum(f => f.Delay);
+            ms = intro + (ms - intro) % (total - intro);
+        }
+        foreach (var frame in seq.Frames)
+        {
+            if (ms < frame.Delay) return frame;
+            ms -= frame.Delay;
+        }
+        return null;
+    }
+
+    private void DrawPapulatusCranes(bool front)
+    {
+        if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { } room) return;
+        for (int i = 0; i < PapulatusData.Cranes.Length; i++)
+        {
+            var spec = PapulatusData.Cranes[i];
+            var (x, y) = spec.Head(room.CraneYs[i]);
+            if (!front)
+            {
+                var middle = _textures[CraneMiddle];
+                int rodX = x - middle.Width / 2 - _camera.X;
+                for (int ry = spec.Y; ry < y; ry += middle.Height)
+                {
+                    int drawH = Math.Min(middle.Height, y - ry);
+                    _spriteBatch.Draw(middle, new Rectangle(rodX, ry - _camera.Y, middle.Width, drawH),
+                        new Rectangle(0, 0, middle.Width, drawH), Color.White);
+                }
+            }
+            if (room.CraneHolders[i] >= 0)
+            {
+                var seq = front ? _cpapTweezerHoldFront : _cpapTweezerHoldBack;
+                var frame = PapulatusFrame(seq!, (int)TimeMs - _cpapHoldAt[i], 7)!;
+                DrawTexture(frame.Image, x - frame.Ox, y - frame.Oy, false);
+            }
+            else if (!front)
+                DrawFrameAt(_cpapTweezerIdleBack!, x, y, (int)TimeMs);
+        }
+    }
+
     private void DrawPapulatusMechanisms()
     {
         if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { } room) return;
         int ms = (int)TimeMs;
-
-        // 1. Six ceiling cranes (repeating middle rod + idle/hold tweezer layers)
-        for (int i = 0; i < PapulatusData.Cranes.Length; i++)
+        var laser = _cpapClosingLaser ?? room;
+        if (laser.LaserPair >= 0)
         {
-            var spec = PapulatusData.Cranes[i];
-            int offY = i < room.CraneYs.Length ? room.CraneYs[i] : 0;
-            bool holding = i < room.CraneHolders.Length && room.CraneHolders[i] >= 0;
-            int baseX = spec.X + PapulatusData.CraneTweezerBaseX;
-            int headY = spec.Y + offY + PapulatusData.CraneTweezerBaseY;
-
-            if (offY > 0)
-            {
-                var middle = _textures[CraneMiddle];
-                int rodH = Math.Max(1, middle.Height);
-                int rodX = baseX - middle.Width / 2 - _camera.X;
-                for (int ry = spec.Y; ry < headY; ry += rodH)
-                {
-                    int drawH = Math.Min(rodH, headY - ry);
-                    _spriteBatch.Draw(middle, new Rectangle(rodX, ry - _camera.Y + ShakeY, middle.Width, drawH),
-                        new Rectangle(0, 0, middle.Width, drawH), Color.White);
-                }
-            }
-            if (holding)
-            {
-                if (_cpapTweezerHoldBack != null) DrawFrameAt(_cpapTweezerHoldBack, baseX, headY, ms);
-                if (_cpapTweezerHoldFront != null) DrawFrameAt(_cpapTweezerHoldFront, baseX, headY, ms);
-            }
-            else if (_cpapTweezerIdleBack != null)
-            {
-                DrawFrameAt(_cpapTweezerIdleBack, baseX, headY, ms);
-            }
-        }
-
-        // 2. Active paired lasers (clipped at blocking player + blocked spark)
-        if (room.LaserPair >= 0 && room.LaserPair < PapulatusData.LaserPairs.Length)
-        {
-            var pair = PapulatusData.LaserPairs[room.LaserPair];
-            DrawLaserRay(PapulatusData.LaserObjs[pair.Obj0], room.LaserAngle0, room.LaserLen0, room.LaserBlock0 >= 0, typeIdx: 0, ms);
-            DrawLaserRay(PapulatusData.LaserObjs[pair.Obj1], room.LaserAngle1, room.LaserLen1, room.LaserBlock1 >= 0, typeIdx: 1, ms);
+            var pair = PapulatusData.LaserPairs[laser.LaserPair];
+            DrawLaserRay(PapulatusData.LaserObjs[pair.Obj0], laser.LaserAngle0, laser.LaserLen0, laser.LaserBlock0 >= 0, 0, ms);
+            DrawLaserRay(PapulatusData.LaserObjs[pair.Obj1], laser.LaserAngle1, laser.LaserLen1, laser.LaserBlock1 >= 0, 1, ms);
         }
 
         // 3. Crossing explosion full-screen 23-frame effect (alarm countdown banner draws in HudBar.DrawPapulatusHud)
@@ -239,33 +275,40 @@ public partial class MushTownGame
         }
     }
 
-    private void DrawLaserRay(PapulatusData.LaserObjSpec obj, float angleDeg, float len, bool blocked, int typeIdx, int ms)
+    private void DrawLaserRay(PapulatusData.LaserObjSpec obj, float angleDeg, float len, bool blocked, int type, int ms)
     {
         float rad = angleDeg * MathF.PI / 180f;
-        float cos = MathF.Cos(rad);
-        float sin = MathF.Sin(rad);
-        float startX = obj.X + PapulatusData.LaserLtX * cos - _camera.X;
-        float startY = obj.Y + PapulatusData.LaserLtX * sin - _camera.Y + ShakeY;
-        float drawLen = Math.Max(4f, len - PapulatusData.LaserLtX);
-        Color beamTint = typeIdx == 0 ? new Color(255, 70, 95, 215) : new Color(75, 165, 255, 215);
-
-        if (_cpapLaserRepeat.TryGetValue(typeIdx, out var rep) && rep.Frames.Count > 0)
+        var origin = new Vector2(obj.X - _camera.X, obj.Y - _camera.Y);
+        int age = ms - _cpapLaserAt;
+        void DrawPart(string key, int elapsed, bool loop, bool beam, Vector2 at)
         {
-            var tex = _textures[rep.Frames[(ms / 80) % rep.Frames.Count].Image];
-            _spriteBatch.Draw(tex, new Vector2(startX, startY), null, Color.White, rad,
-                new Vector2(0, tex.Height / 2f), new Vector2(drawLen / Math.Max(1f, tex.Width), 1f), SpriteEffects.None, 0f);
+            var seq = _cpapLasers[(type, key)];
+            if (PapulatusFrame(seq, elapsed, loop ? 0 : -1) is not { } frame) return;
+            var tex = _textures[frame.Image];
+            var pivot = new Vector2(frame.Ox - seq.OffX, frame.Oy - seq.OffY);
+            int width = beam ? Math.Min(tex.Width, (int)Math.Round(pivot.X + len)) : tex.Width;
+            _spriteBatch.Draw(tex, at, new Rectangle(0, 0, width, tex.Height), Color.White, rad, pivot, 1f, SpriteEffects.None, 0f);
         }
+
+        if (_cpapClosingLaser != null)
+        {
+            DrawPart("deactivate", age, false, true, origin);
+            return;
+        }
+        int activateMs = _cpapLasers[(type, "activate")].Frames.Sum(f => f.Delay);
+        if (age < activateMs)
+            DrawPart("activate", age, false, true, origin);
         else
         {
-            _spriteBatch.Draw(_pixel, new Vector2(startX, startY), null, beamTint, rad,
-                new Vector2(0, 0.5f), new Vector2(drawLen, 12f), SpriteEffects.None, 0f);
+            int repeat = age - activateMs;
+            DrawPart("repeat_back", repeat, true, false, origin);
+            DrawPart("repeat", repeat, true, true, origin);
+            DrawPart("repeat_front", repeat, true, false, origin);
         }
-
-        if (blocked && _cpapLaserBlocked.TryGetValue(typeIdx, out var blk) && blk.Frames.Count > 0)
+        if (blocked)
         {
-            int bx = (int)(obj.X + len * cos);
-            int by = (int)(obj.Y + len * sin);
-            DrawFrameAt(blk, bx, by, ms);
+            var segment = PapulatusData.LaserWorldSegment(obj, angleDeg, len);
+            DrawPart("blocked", ms - _cpapBlockedAt[type], true, false, new Vector2(segment.EndX - _camera.X, segment.EndY - _camera.Y));
         }
     }
 
@@ -276,7 +319,7 @@ public partial class MushTownGame
             && !name.StartsWith("cpap4-", StringComparison.Ordinal)
             && !name.StartsWith("cpap5-", StringComparison.Ordinal)) return false;
         if (_mapSession.Id != PapulatusData.BattleMap) return false;
-        if (name.Contains("p2", StringComparison.Ordinal))
+        if (name.Contains("-p2", StringComparison.Ordinal))
         {
             ApplySpawnFull(930, PapulatusData.Phase2Mob, 80, -30, PapulatusData.Phase2MaxHp, PapulatusData.Phase2MaxHp * 3 / 4, false, "fly", 0);
             ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase2Mob, 2, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
@@ -284,7 +327,8 @@ public partial class MushTownGame
             ApplySpawnFull(932, PapulatusData.MirrorImageMob, -160, -140, 100_000_000L, 100_000_000L, true, "fly", 0);
             ApplySpawnFull(933, PapulatusData.MirrorImageMob, 280, -90, 100_000_000L, 100_000_000L, false, "fly", 0);
             ApplySpawnFull(934, PapulatusData.MirrorImageMob, 420, -20, 100_000_000L, 100_000_000L, false, "fly", 0);
-            _mover.X = -260;
+            _cpapLaserAt = name.Contains("activate", StringComparison.Ordinal) ? -200 : -600;
+            _mover.X = name.Contains("pair", StringComparison.Ordinal) ? 30 : -260;
             _mover.Y = PapulatusData.GroundY;
             _clientHazards.Add(new ClientHazard { Uid = 7001, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = PapulatusData.ClockworkOrbArt, X = -40, Y = PapulatusData.GroundY - 36, TargetX = -700, FallSpeed = PapulatusData.P2OrbSpeedPxPerSec, ElapsedMs = 420 });
             _clientHazards.Add(new ClientHazard { Uid = 7002, Map = _mapSession.Id, Kind = Net.HazardOrb, ArtKey = PapulatusData.ClockworkOrbArt, X = 190, Y = PapulatusData.GroundY - 52, TargetX = -650, FallSpeed = PapulatusData.P2OrbSpeedPxPerSec, ElapsedMs = 800 });
@@ -332,9 +376,17 @@ public partial class MushTownGame
         ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp, false, "stand", 0);
         ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase1Mob, 1, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
 
-        if (name.Contains("laser", StringComparison.Ordinal))
+        if (name.Contains("hold", StringComparison.Ordinal))
         {
-            _mover.X = -260;
+            ApplyPapulatusRoom(new PapulatusRoomEvent(_mapSession.Id,
+                new short[] { 190, 260, 120, 90, 300, 210 }, new[] { -1, -1, -1, -1, LocalPlayerId, -1 },
+                -1, 0, 0, 0, 0, -1, -1, 0, 0));
+            _cpapHoldAt[4] = -900;
+        }
+        else if (name.Contains("laser", StringComparison.Ordinal))
+        {
+            _cpapLaserAt = name.Contains("activate", StringComparison.Ordinal) ? -200 : -600;
+            _mover.X = name.Contains("pair", StringComparison.Ordinal) ? 30 : -260;
             _mover.Y = PapulatusData.GroundY;
             var obj0 = PapulatusData.LaserObjs[PapulatusData.LaserPairs[2].Obj0];
             var clip0 = PapulatusData.LaserRayClip(obj0, 0f, new List<(int, float, float)> { (0, _mover.X, _mover.Y) });
@@ -351,6 +403,11 @@ public partial class MushTownGame
                 LaserBlock1: -1,
                 AlarmLeftMs: 0,
                 ExplosionMs: 0);
+            if (name.Contains("close", StringComparison.Ordinal))
+            {
+                ApplyPapulatusRoom(_cpapRoom.Value with { LaserPair = -1 });
+                _cpapLaserAt = -200;
+            }
         }
         else if (name.Contains("alarm", StringComparison.Ordinal))
         {

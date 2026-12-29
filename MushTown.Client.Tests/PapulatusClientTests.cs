@@ -118,4 +118,129 @@ public sealed class PapulatusClientTests
         Assert.IsNull(game.PapulatusRoomState);
         Assert.AreEqual(5000, game.EffectivePotionCooldownMs(baseMs));
     }
+
+    [TestMethod]
+    public void ClockGate_PressUpAtIn00OrTalkToTombstone_OpensSameChaosEntry()
+    {
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        TestGame.Call(game, "EnterMap", PapulatusData.LobbyMap);
+        CollectionAssert.AreEqual(new[] { (2208001, -289, -772), (2208002, -294, -848), (2208003, -299, -735) },
+            game.GameMap.Reactors.Select(r => (r.Id, r.X, r.Y)).ToArray());
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        var window = TestGame.Get<BossEnterWindow>(game, "_bossEnterWindow");
+        var camera = TestGame.Get<CameraComp>(game, "_camera");
+        var textures = TestGame.Get<TextureResources>(game, "_resources").Textures;
+        foreach (var gate in game.GameMap.Reactors)
+        {
+            var frame = gate.Frames.Single();
+            Assert.IsTrue(textures.ContainsKey(frame.Image));
+            var tex = textures[frame.Image];
+            Assert.IsNull(game.ReactorAt(gate.X + frame.Dx + tex.Width / 2 - camera.X,
+                gate.Y + frame.Dy + tex.Height / 2 - camera.Y));
+        }
+        var step = game.GameMap.Footholds.Single(f => f.Sn == 4);
+        mover.Land(-260, -631, step);
+        mover.Input = new PlayerInput { UpPressed = true };
+        mover.Update(0.016f);
+        Assert.IsNull(mover.Travel);
+        Assert.IsFalse(window.Show);
+        mover.Land(-295, -631, step);
+        mover.Update(0.016f);
+        Assert.AreEqual("in00", mover.Travel?.Pn);
+        game.ActivatePortal(mover.Travel!);
+        Assert.IsTrue(window.Show);
+        Assert.AreEqual(PapulatusData.LobbyMap, window.Difficulties.Single().EnterFieldId);
+        window.Show = false;
+        window.OnClosed();
+        var tomb = game.GameMap.Npcs.Single(n => n.NpcId == PapulatusData.LobbyNpc);
+        TestGame.Call(game, "NpcClick", tomb.X - camera.X, tomb.Cy - 50 - camera.Y);
+        Assert.IsTrue(window.Show);
+        Assert.AreEqual(PapulatusData.ChaosDifficulty, window.Difficulties.Single().Difficulty);
+    }
+
+    [TestMethod]
+    public void CraneHold_FollowsHead_ThenReleasesOnDeathExitAndDrop()
+    {
+        using var game = TestGame.Loaded("cpap-hold.png", new CharaSlot { Level = 200 });
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "EnterMap", PapulatusData.BattleMap);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        var room = new PapulatusRoomEvent(PapulatusData.BattleMap, new short[6], [0, -1, -1, -1, -1, -1], -1, 0, 0, 0, 0, -1, -1, 0, 0);
+        TestGame.Call(game, "ApplyPapulatusRoom", room);
+        Assert.IsTrue(game.IsGrabbedByPapulatusCrane);
+        Assert.AreEqual((935f, -268f), (mover.X, mover.Y));
+        TestGame.Call(game, "ApplyPapulatusRoom", room with { CraneYs = [270, 0, 0, 0, 0, 0] });
+        Assert.AreEqual(2f, mover.Y);
+        TestGame.Call(game, "ApplyPapulatusRoom", room with { CraneHolders = [-1, -1, -1, -1, -1, -1] });
+        Assert.IsFalse(game.IsGrabbedByPapulatusCrane);
+        TestGame.Call(game, "ApplyPapulatusRoom", room);
+        TestGame.Get<CombatSession>(game, "_combat").Death.Die(0, 179);
+        Assert.IsFalse(game.IsGrabbedByPapulatusCrane);
+        TestGame.Call(game, "EnterMap", PapulatusData.LobbyMap);
+        Assert.IsNull(game.PapulatusRoomState);
+    }
+
+    [TestMethod]
+    public void LaserAndCrane_WzTimingOriginsAndClosing()
+    {
+        using var game = TestGame.Loaded("cpap-rays.png", new CharaSlot { Level = 200 });
+        var paths = game.PapulatusImages();
+        var parts = TestGame.Get<Dictionary<(int, string), UiFramesData>>(game, "_cpapLasers");
+        foreach (int type in new[] { 0, 1 })
+        {
+            foreach (string part in new[] { "activate", "repeat_back", "repeat", "repeat_front", "deactivate", "blocked" })
+            {
+                var seq = parts[(type, part)];
+                Assert.IsTrue(seq.Frames.All(f => paths.Contains(f.Image)));
+                Assert.AreSame(seq.Frames[0], MushTownGame.PapulatusFrame(seq, seq.Frames[0].Delay - 1, 0));
+                Assert.AreSame(seq.Frames[1], MushTownGame.PapulatusFrame(seq, seq.Frames[0].Delay, 0));
+                int duration = seq.Frames.Sum(f => f.Delay);
+                Assert.IsNull(MushTownGame.PapulatusFrame(seq, duration, -1));
+                Assert.AreSame(seq.Frames[0], MushTownGame.PapulatusFrame(seq, duration, 0));
+            }
+        }
+        var front = TestGame.Get<UiFramesData>(game, "_cpapTweezerHoldFront");
+        Assert.AreSame(front.Frames[7], MushTownGame.PapulatusFrame(front, 1400, 7));
+        Assert.AreSame(front.Frames[12], MushTownGame.PapulatusFrame(front, 1900, 7));
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "EnterMap", PapulatusData.BattleMap);
+        var room = new PapulatusRoomEvent(PapulatusData.BattleMap, new short[6], [-1, -1, -1, -1, -1, -1], 2, 0, 215, 300, 913, 0, -1, 0, 0);
+        TestGame.Call(game, "ApplyPapulatusRoom", room);
+        TestGame.Set(game, "_timeMs", 600d);
+        var turn = room with { LaserAngle0 = 30, LaserAngle1 = 205 };
+        TestGame.Call(game, "ApplyPapulatusRoom", turn);
+        Assert.AreEqual(0, TestGame.Get<int>(game, "_cpapLaserAt"));
+        TestGame.Call(game, "ApplyPapulatusRoom", turn with { LaserPair = -1 });
+        Assert.AreEqual(turn, TestGame.Get<PapulatusRoomEvent?>(game, "_cpapClosingLaser"));
+        TestGame.Set(game, "_timeMs", 1000d);
+        TestGame.Call(game, "DrawPapulatusMechanisms");
+        Assert.AreEqual(turn, TestGame.Get<PapulatusRoomEvent?>(game, "_cpapClosingLaser"));
+        TestGame.Call(game, "UpdatePapulatusCraneHold", 16f);
+        Assert.IsNull(TestGame.Get<PapulatusRoomEvent?>(game, "_cpapClosingLaser"));
+    }
+
+    [TestMethod]
+    public void LightWindows_StepOncePerWorldUpdate()
+    {
+        using var game = TestGame.Loaded("cpap-windows.png", new CharaSlot { Level = 200 });
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "EnterMap", PapulatusData.BattleMap);
+        var world = TestGame.Get<GameObject>(game, "_world");
+        var reactors = TestGame.Get<MapSession>(game, "_mapSession").Reactors;
+        var first = reactors.Single(r => r.Reactor.Id == 2208005);
+        var second = reactors.Single(r => r.Reactor.Id == 2208007);
+        Assert.AreEqual((420, 360), (first.Delays.Sum(), second.Delays.Sum()));
+        for (int tick = 1; tick <= 42; tick++)
+        {
+            TreeUpdate.UpdateObject(world, 0.01f);
+            Assert.AreEqual((tick / 6 % 7, tick / 6 % 6), (first.Frame, second.Frame));
+            Assert.AreEqual((tick % 6 * 10f, tick % 6 * 10f), (first.Timer, second.Timer));
+        }
+    }
 }

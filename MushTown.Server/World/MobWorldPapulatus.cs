@@ -136,7 +136,7 @@ public sealed partial class MobWorld
         }
     }
 
-    private static bool TickPapulatusCranes(PapulatusFight f, int ms, List<(int id, float x, float y)> here)
+    private bool TickPapulatusCranes(PapulatusFight f, int ms, List<(int id, float x, float y)> here)
     {
         bool dirty = false;
         foreach (int pid in f.CraneReleaseCds.Keys.ToList())
@@ -188,15 +188,11 @@ public sealed partial class MobWorld
 
             if (cs.HolderPlayerId < 0)
             {
-                float left = spec.X + PapulatusData.CraneLtX;
-                float right = spec.X + PapulatusData.CraneRbX;
-                float top = spec.Y + cs.OffsetY + PapulatusData.CraneLtY;
-                float bottom = spec.Y + cs.OffsetY + PapulatusData.CraneRbY;
+                int offsetY = (int)Math.Round(cs.OffsetY); // same pixel as PapulatusRoomEvent
                 foreach (var p in here)
                 {
                     if (f.CraneReleaseCds.ContainsKey(p.id) || f.IsPlayerGrabbed(p.id)) continue;
-                    float cy = p.y + PapulatusData.PlayerBodyCenterOffsetY;
-                    if (p.x >= left && p.x <= right && cy >= top && cy <= bottom)
+                    if (spec.Catches(offsetY, BoxOf(p.id, p.x, p.y)))
                     {
                         cs.HolderPlayerId = p.id;
                         cs.HoldLeftMs = spec.HoldMs;

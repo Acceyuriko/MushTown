@@ -140,6 +140,7 @@ public partial class MushTownGame
         foreach (var r in _mapSession.Reactors)
         {
             if (r.Reactor.Frames.Count == 0 || r.Reactor.ItemId > 0) continue;
+            if (_mapSession.Id == PapulatusData.LobbyMap && r.Reactor.Id is >= 2208001 and <= 2208003) continue;
             if ((_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor)
                 || (_mapSession.Id == CraData.QueenMap && _bossStage > 0 && r.Reactor.Id == CraData.QueenReactor)
                 || (_mapSession.Id == CraData.VellumMap && _bossStage > 0 && r.Reactor.Id == CraData.VellumReactor)) continue;
