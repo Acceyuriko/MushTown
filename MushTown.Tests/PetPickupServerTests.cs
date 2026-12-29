@@ -9,16 +9,31 @@ public sealed class PetPickupServerTests
 {
     private const string Flat = """[{"X1":0,"Y1":100,"X2":200,"Y2":100,"Layer":0}]""";
 
-    private static (MobWorld World, MobWorld.Drop Item) WorldWithItem(TempAssets assets)
+    private static (MobWorld World, MobWorld.Drop Item) WorldWithItem(TempAssets assets, int itemId = 2000002)
     {
         assets.AddMap(7, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
         assets.AddMob(100000, 1);
         assets.AddDrops(100000, "[]", 1, 1);
         var world = new MobWorld(assets.Dir);
         world.EnterMap(7);
-        world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)> { (DropKind.Item, 2000002, 1, 0) };
+        world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)> { (DropKind.Item, itemId, 1, 0) };
         world.Strike(7, 60, 100, true, new Random(0), Progression.Beginner, attacker: 7);
         return (world, world.DropsOn(7).Single(d => d.Kind == DropKind.Item));
+    }
+
+    [TestMethod]
+    public void PickupPet_RejectsAllTimeBalls_OnlyOneManualTakePerUid()
+    {
+        foreach (int id in PapulatusData.ConsumeItemIds)
+        {
+            using var assets = new TempAssets();
+            assets.AddItem(id, 50);
+            var (world, item) = WorldWithItem(assets, id);
+            Assert.AreEqual(7, item.Owner);
+            Assert.IsNull(world.PickupPet(item.Uid, 7, item.X, item.Y, 7));
+            Assert.AreEqual(id, world.Pickup(item.Uid, 7, item.X, item.Y)!.Id);
+            Assert.IsNull(world.Pickup(item.Uid, 7, item.X, item.Y));
+        }
     }
 
     [TestMethod]

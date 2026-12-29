@@ -820,7 +820,7 @@ public sealed partial class MobWorld
         foreach (var d in _drops.Live<GroundDrop>())
         {
             if (d.Uid != uid) continue;
-            if (d.Map != map || !PetPickup.Mine(d.OwnerId, owner) || !PetPickup.Inside(petX, petY, d.X, d.Y, true))
+            if (PapulatusData.IsInstantPickupItem(d.Id) || d.Map != map || !PetPickup.Mine(d.OwnerId, owner) || !PetPickup.Inside(petX, petY, d.X, d.Y, true))
                 return null;
             _drops.Remove(d);
             return new Drop(d.Uid, d.Map, d.X, d.Y, d.Kind, d.Id, d.Count, d.Amount, d.FromX, d.FromY, true, d.Tab, d.State, d.OwnerId);

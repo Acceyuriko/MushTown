@@ -25,6 +25,12 @@ public sealed class PapulatusClientTests
             Assert.IsTrue(File.Exists(Path.Combine(assets, "mob", $"{mobId}.json")), $"missing mob/{mobId}.json");
         Assert.IsTrue(File.Exists(Path.Combine(assets, "item", $"{PapulatusData.PapulatusMarkId}.json")));
         Assert.IsTrue(File.Exists(Path.Combine(assets, "item", $"{PapulatusData.CrackedPieceItemId}.json")));
+        foreach (int id in PapulatusData.ConsumeItemIds)
+        {
+            var item = System.Text.Json.JsonSerializer.Deserialize<ItemData>(File.ReadAllText(Path.Combine(assets, "item", $"{id}.json")))!;
+            Assert.AreEqual(50, item.IconW, $"{id} must use the iconReward frame");
+            Assert.IsTrue(File.Exists(Path.Combine(assets, item.Image)));
+        }
         Assert.IsFalse(File.Exists(Path.Combine(assets, "item", "2437478.json")), "Soul Shard 2437478 must not be exported");
         string configPath = Path.Combine(assets, "papulatus", "config.json");
         Assert.IsTrue(File.Exists(configPath));

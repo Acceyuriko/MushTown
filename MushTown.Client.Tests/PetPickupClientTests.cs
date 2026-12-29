@@ -185,6 +185,30 @@ public sealed class PetPickupClientTests
     }
 
     [TestMethod]
+    public void PetPickup_SkipsAllTimeBalls_ManualTakeUsesNoBagSpace()
+    {
+        var chara = new CharaSlot { Name = "hero" };
+        using var host = new FakeHost();
+        using var game = OnlineGame(chara, host, PetA);
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        Park(game, mover.X, mover.Y);
+        foreach (int id in PapulatusData.ConsumeItemIds)
+            host.Spawn(id, mover.X, mover.Y, id: id);
+        host.Spawn(1, mover.X + 10, mover.Y);
+        WaitDrop(game, 1);
+        Time(game, 0);
+        Scan(game);
+        Assert.AreEqual(1, ReadPetPickup(host).Uid, "pet takes the ordinary drop despite closer time balls");
+        foreach (int id in PapulatusData.ConsumeItemIds)
+        {
+            Assert.AreEqual(id, ZTarget(game));
+            host.Take(id, 7, DropKind.Item, id, 1, 0);
+            WaitTaken(game, id);
+            Assert.AreEqual(0, Inventory.Count(chara, "use", id));
+        }
+    }
+
+    [TestMethod]
     public void PetPickup_Online_OnlyOwnDrop_AndTheCenterIsThePet()
     {
         var chara = new CharaSlot { Name = "hero" };

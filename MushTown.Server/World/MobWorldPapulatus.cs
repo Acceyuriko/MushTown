@@ -488,6 +488,8 @@ public sealed partial class MobWorld
         {
             var crack = Plant(_uids.NextMob(), PapulatusData.CrackInTimeMob, f.Map, x, y, crackSt);
             crack.Rooted = true;
+            crack.Untouchable = true;
+            crack.Invincible = true;
             crack.Harmless = true; // damage handled by TickPapulatusCracks
             crack.FacingRight = false;
             AddMob(crack);
@@ -513,7 +515,7 @@ public sealed partial class MobWorld
 
         // Clear previous curse timer mobs and spawn 5 x 8500007 (×2) + 2 x 8500008 (÷2).
         ClearPapulatusCurseMobs(f);
-        foreach (var (mobId, x, y) in PapulatusData.CurseTimerMobSpawns)
+        foreach (var (mobId, x, y) in PapulatusData.CurseTimerLandings(_maps[f.Map].Footholds))
         {
             var st = _assets.Mob(mobId);
             var m = Plant(_uids.NextMob(), mobId, f.Map, x, y, st);

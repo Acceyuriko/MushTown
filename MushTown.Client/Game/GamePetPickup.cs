@@ -29,6 +29,7 @@ public partial class MushTownGame
                 var d = kv.Value;
                 if (d.State != DropState.Resting || claimed.Contains(kv.Key)) continue;
                 if (_pickupSent.Contains(kv.Key)) continue; // Z asked for it already: it flies to the player
+                if (PapulatusData.IsInstantPickupItem(d.Id)) continue;
                 if (!PetPickup.Mine(d.OwnerId, MyId)) continue;
                 if (!PetPickup.Inside(pet.X, pet.Y, d.X, d.Y, wide)) continue;
                 if (!CanTakeDrop(d, chara)) continue;

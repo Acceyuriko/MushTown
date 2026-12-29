@@ -319,6 +319,19 @@ public partial class MushTownGame
             && !name.StartsWith("cpap4-", StringComparison.Ordinal)
             && !name.StartsWith("cpap5-", StringComparison.Ordinal)) return false;
         if (_mapSession.Id != PapulatusData.BattleMap) return false;
+        if (name.StartsWith("cpap3-balls", StringComparison.Ordinal))
+        {
+            _mover.X = -420;
+            _mover.Y = PapulatusData.GroundY;
+            int x = -290;
+            foreach (int id in PapulatusData.ConsumeItemIds)
+            {
+                ApplyDropSpawn(id, x, _mover.Y, x, _mover.Y, "use", DropKind.Item, id, 1, 0, animate: false);
+                x += 72;
+            }
+            SnapCamera();
+            return true;
+        }
         if (name.Contains("-p2", StringComparison.Ordinal))
         {
             ApplySpawnFull(930, PapulatusData.Phase2Mob, 80, -30, PapulatusData.Phase2MaxHp, PapulatusData.Phase2MaxHp * 3 / 4, false, "fly", 0);
@@ -427,6 +440,20 @@ public partial class MushTownGame
             _clientHazards.Add(new ClientHazard { Uid = 6002, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_61", X = 180, Y = PapulatusData.GroundY, CurrentY = -120, FallSpeed = 320f, ElapsedMs = 950 });
             _clientHazards.Add(new ClientHazard { Uid = 6003, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = 420, Y = PapulatusData.GroundY, CurrentY = 20, FallSpeed = 320f, ElapsedMs = 1350 });
         }
+        else if (name.StartsWith("cpap3-timers", StringComparison.Ordinal))
+        {
+            _mover.X = name.Contains("right", StringComparison.Ordinal) ? 510 : -240;
+            _mover.Y = PapulatusData.GroundY;
+            PoseTimerMobs();
+        }
+        else if (name.StartsWith("cpap3-cracks", StringComparison.Ordinal))
+        {
+            _mover.X = -446;
+            _mover.Y = -11;
+            int uid = 910;
+            foreach (var (x, y) in PapulatusData.CrackSpawnPoints)
+                ApplySpawnFull(uid++, PapulatusData.CrackInTimeMob, x, y, 1_000_000_000L, 1_000_000_000L, false, "stand", 0);
+        }
         else if (name.Contains("p1-skills", StringComparison.Ordinal))
         {
             _mover.X = -180;
@@ -435,8 +462,7 @@ public partial class MushTownGame
                 ApplyAreaWarning(new AreaWarningEvent(902, "attack1", cx, PapulatusData.GroundY));
             ApplySpawnFull(910, PapulatusData.CrackInTimeMob, -562, PapulatusData.GroundY, 1_000_000_000L, 1_000_000_000L, false, "stand", 0);
             ApplySpawnFull(911, PapulatusData.CrackInTimeMob, 662, PapulatusData.GroundY, 1_000_000_000L, 1_000_000_000L, false, "stand", 0);
-            ApplySpawnFull(912, PapulatusData.CurseTimerMobA, -340, PapulatusData.GroundY, 1_079_850L, 1_079_850L, false, "stand", 0);
-            ApplySpawnFull(913, PapulatusData.CurseTimerMobB, 340, PapulatusData.GroundY, 8_098_875L, 8_098_875L, false, "stand", 0);
+            PoseTimerMobs();
             _cpapRoom = new PapulatusRoomEvent(
                 _mapSession.Id,
                 new short[6],
@@ -454,6 +480,16 @@ public partial class MushTownGame
         }
         SnapCamera();
         return true;
+    }
+
+    private void PoseTimerMobs()
+    {
+        int uid = 912;
+        foreach (var (mobId, x, y) in PapulatusData.CurseTimerLandings(_mapSession.Map.Footholds))
+        {
+            long hp = mobId == PapulatusData.CurseTimerMobA ? 1_079_850L : 8_098_875L;
+            ApplySpawnFull(uid++, mobId, x, y, hp, hp, false, "stand", 0);
+        }
     }
 
     // --shot pose helper for CPAP-6 (logs/cpap-6/cpap6-mark.jpg): wear 1022277 + 1162025 + 1132272 and hover eye_acc for Set 462 3-piece tooltip.

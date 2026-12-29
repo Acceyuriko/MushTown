@@ -201,6 +201,12 @@ public static class PapulatusData
         (CurseTimerMobB, 995, 18),
     };
 
+    public static IEnumerable<(int MobId, int X, float Y)> CurseTimerLandings(List<FootholdItem> footholds)
+    {
+        foreach (var (mobId, x, y) in CurseTimerMobSpawns)
+            yield return (mobId, x, SceneMath.LandY(footholds, x, y));
+    }
+
     public const float P1WalkSpeedPxPerSec = 95f; // [未核实]
     public const int P1ActionCooldownMs = 2_200; // [未核实]
     public static int P1AnimLockMs(string action) => action switch

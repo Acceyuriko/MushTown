@@ -36,9 +36,11 @@ public sealed class PapulatusP1Tests
         return assets;
     }
 
-    private static (MobWorld world, PapulatusFight fight, Mob boss) StartP1(TempAssets assets)
+    private static (MobWorld world, PapulatusFight fight, Mob boss) StartP1(TempAssets assets) => StartP1(assets.Dir);
+
+    private static (MobWorld world, PapulatusFight fight, Mob boss) StartP1(string dir)
     {
-        var world = new MobWorld(assets.Dir);
+        var world = new MobWorld(dir);
         world.EnterMap(PapulatusData.BattleMap);
         world.JoinRoom(PapulatusData.BattleMap, 1);
         Assert.IsTrue(world.TryAltarSacrifice(PapulatusData.BattleMap, 300, 0, "etc", PapulatusData.CrackedPieceItemId, 1));
@@ -137,6 +139,30 @@ public sealed class PapulatusP1Tests
     }
 
     [TestMethod]
+    public void S5_CrackCannotTakeHitsOrStealTargets_AndTimerMobsLandOnFirstPlatform()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "MushTown.sln"))) root = root.Parent!;
+        var (world, fight, boss) = StartP1(Path.Combine(root.FullName, "assets"));
+        const int map = PapulatusData.BattleMap;
+        world.CastPapulatusCracks(fight, boss);
+        var crack = world.FindMob(fight.Cracks[0].Uid)!;
+        Assert.AreEqual(263, crack.BodyH);
+        Assert.IsTrue(crack.Overlaps(-600, -45, -375, -10), "the fallback rectangle reaches through the platform");
+        Assert.IsFalse(world.Lives.Contains(crack), "exclude this ground mechanism from attack targets");
+        Assert.IsTrue(crack.Invincible);
+        Assert.AreEqual(0, world.Strike(map, crack.X, crack.Y, true, new Random(1), Progression.Beginner).Count);
+        world.CastPapulatusCurse(fight, boss, new() { (1, 0, 179) }, PapulatusData.CurseSeal);
+        var mobs = world.Lives.Where(m => fight.CurseMobUids.Contains(m.Uid)).ToArray();
+        CollectionAssert.AreEquivalent(new (float, float)[] { (-446, -11), (-556, 179), (662, 179), (-377, 179), (325, -8), (721, 179), (995, 22) },
+            mobs.Select(m => (m.X, m.Y)).ToArray());
+        var hits = world.Strike(map, crack.X, crack.Y, true, new Random(1), Progression.Beginner);
+        Assert.IsTrue(hits.Any(h => h.Mob == PapulatusData.CurseTimerMobA));
+        Assert.IsFalse(hits.Any(h => h.Uid == crack.Uid));
+        Assert.AreEqual(crack.MaxHp, crack.Hp, "no damage and no overhead HP bar");
+    }
+
+    [TestMethod]
     public void S5_Cracks_Deal100PctOnTouch_ExpireAt10s_AndBindRemovesThem()
     {
         using var assets = CreatePapulatusAssets();
@@ -192,7 +218,12 @@ public sealed class PapulatusP1Tests
         mob7.Hp = 1;
         var huge = new Build(Str: 1_000_000, Dex: 1_000_000, WeaponAtk: 1_000_000, DmgPct: 1000, CritPct: 100, BossPct: 1000, FinalDamagePct: 1000, IedPct: 100, Level: 250, Job: StatTables.FirePoisonMage);
         world.Strike(PapulatusData.BattleMap, mob7.X, mob7.Y, false, new Random(1), huge, attacker: 1);
-        Assert.IsTrue(world.DropsOn(PapulatusData.BattleMap).Any(d => d.Id == PapulatusData.TimeDoubleItemId));
+        var ball = world.DropsOn(fight.Map).Single(d => d.Id == PapulatusData.TimeDoubleItemId);
+        Assert.IsNull(world.PickupPet(ball.Uid, fight.Map, ball.X, ball.Y, 1));
+        var picked = world.Pickup(ball.Uid, fight.Map, ball.X, ball.Y)!;
+        Assert.IsTrue(world.ApplyPapulatusTimeItem(1, fight.Map, picked.Id));
+        Assert.IsNull(world.Pickup(ball.Uid, fight.Map, ball.X, ball.Y));
+        Assert.AreEqual(40_000, fight.CursePlayerMs[1]);
 
         // Player 2 expires -> Seal applied; Player 1 stays alive with remaining ms.
         fight.P1AnimLockMs = 0;

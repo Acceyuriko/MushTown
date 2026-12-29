@@ -225,6 +225,7 @@ public static partial class Export
         }
 
         // Consume 2437606/2437607 (x2/÷2) & 2437659..2437664 (Time Travel Item 1..6); strictly excludes 2437478 Soul Shard
+        // These runOnPickup items only appear on the ground.
         foreach (int id in PapulatusData.ConsumeItemIds)
         {
             string key = id.ToString("D8");
@@ -232,14 +233,14 @@ public static partial class Export
             var info = item.Find($"{path}/info");
             string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
             string desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", "");
-            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
+            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/iconReward/0");
             if (name == "" || iconW <= 0)
             {
                 Console.WriteLine($"papulatus consume {id} has no name or icon width, skipped");
                 continue;
             }
             var data = new ItemData { ItemId = id, Name = name, Image = $"item/{id}.png", Desc = desc, IconW = iconW };
-            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image))) return false;
+            if (!UiPng.Save(item, "Item", $"{path}/info/iconReward/0", Path.Combine(outDir, data.Image))) return false;
             WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
         }
         Console.WriteLine($"papulatus items exported (equip={string.Join(",", PapulatusData.EquipIds)}, etc={string.Join(",", PapulatusData.EtcItemIds)}, consume={string.Join(",", PapulatusData.ConsumeItemIds)})");
