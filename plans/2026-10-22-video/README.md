@@ -13,7 +13,7 @@ C:\Users\zec_i\Documents\ffmpeg-master-latest-win64-gpl-shared\bin\ffmpeg.exe -s
 
 ## 图（`frames/`，不进 git）
 
-图是 Nexon 版权，只留在本地（见 AGENTS.md 红线），本目录只有这份文字进 git。
+图只留在本地（见 AGENTS.md 红线），本目录只有这份文字进 git。
 
 | 文件 | 内容 |
 |---|---|

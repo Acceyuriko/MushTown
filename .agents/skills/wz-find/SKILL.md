@@ -172,7 +172,7 @@ The rules of the project (see `AGENTS.md`):
    - The client loads it with `_game.LoadTexture("ui/<file>.png")`. The name must
      match the exported file name, letter for letter. A missing file throws at
      startup, so check the name before you run the game.
-   - `assets/` is never committed (it is Nexon's art). The exporter is the
+   - `assets/` is never committed. The exporter is the
      thing that is committed.
 2. **Positions and sizes go in `layouts/*.json`, not in the code.** One json per
    panel: `layouts/panel-<name>.json`. The window size stays in the code when it

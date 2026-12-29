@@ -24,7 +24,7 @@
 - 本机装有 MapleStory 客户端（冒烟测试默认指向 `E:\game\maplestory\appdata\Data`，
   可用命令行参数指定别的路径）
 - `git clone --recurse-submodules` 拉取子模块
-- 选人背景图自备：`assets/back/charselect.png`（版权原因不进仓库，缺了进选人屏直接报错）。
+- 选人背景图自备：`assets/back/charselect.png`（不进仓库，缺了进选人屏直接报错）。
   找一张 1366×768 或同比例的图放过去即可，`export` 不管它。
 
 ## 当前状态
@@ -84,4 +84,4 @@ Data路径参数只有 `smoke` 和 `export` 认（默认 `E:\game\maplestory\app
 `dump`/`catdump`/`find` 固定用默认路径，第二个参数已经是它们自己的参数。
 
 导出产物写到 `assets/`、存档数据写到 `data/`、日志写到 `logs/`，三者都在 `.gitignore` 里：
-游戏素材是 Nexon 版权内容，不进仓库。
+素材不进仓库。

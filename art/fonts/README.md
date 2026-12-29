@@ -1,4 +1,4 @@
-MapleStory Light / Bold：Nexon 官网免费发放的官方字体（含商用）。
+MapleStory Light / Bold：官方字体。
 
 来源：https://brand.nexon.com/ko/ci-brand-guidelines/typeface
 
