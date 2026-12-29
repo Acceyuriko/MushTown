@@ -26,7 +26,7 @@ public sealed class PinkBeanFightTests
         return (world, fight, room);
     }
 
-    private static void KillMob(MobWorld world, int mobUid, int attacker = 1)
+    private static List<MobWorld.Hit> KillMob(MobWorld world, int mobUid, int attacker = 1, bool expectDeathHit = true)
     {
         var m = world.FindMob(mobUid)!;
         Assert.IsNotNull(m);
@@ -35,7 +35,9 @@ public sealed class PinkBeanFightTests
         float strikeX = (b.Left + b.Right) / 2f - 20f;
         float strikeY = b.Bottom - 20f;
         var hits = world.Strike(PinkBeanData.BattleMap, strikeX, strikeY, true, new Random(1), Progression.Beginner, attacker: attacker);
-        Assert.IsTrue(hits.Any(h => h.Uid == mobUid && h.HpLeft == 0), $"expected Strike at ({strikeX:F0},{strikeY:F0}) to kill mob {m.MobId} (uid={mobUid}, bounds={b})");
+        Assert.IsTrue(hits.Any(h => h.Uid == mobUid && (expectDeathHit ? h.HpLeft == 0 : h.HpLeft > 0)),
+            $"expected Strike at ({strikeX:F0},{strikeY:F0}) to clear mob {m.MobId} (uid={mobUid}, expectDeathHit={expectDeathHit}, bounds={b})");
+        return hits;
     }
 
     [TestMethod]
@@ -238,13 +240,16 @@ public sealed class PinkBeanFightTests
         Assert.AreEqual(PinkBeanData.BodyMob, bar1.MobId);
         Assert.AreEqual(PinkBeanData.BodyPhaseHps[0], bar1.MaxHp);
 
-        // Bar 1 defeated -> stage 2 (23.1B), NO drops, NOT ended.
-        KillMob(world, bar1.Uid);
+        // Bar 1 defeated -> stage 2 (23.1B), NO drops, NOT ended, NO die1/cpb_body_die (HpLeft > 0 + MobTake).
+        var bar1Hits = KillMob(world, bar1.Uid, expectDeathHit: false);
+        Assert.IsTrue(bar1Hits.All(h => h.Uid != bar1.Uid || h.HpLeft > 0), "bar 1->2 must NOT emit HpLeft=0 (no die1/cpb_body_die)");
         Assert.AreEqual(2, fight.BodyStage);
         Assert.IsFalse(room.Ended, "bar 1 defeat must NOT end the room");
         Assert.AreEqual(0, world.DropsOn(PinkBeanData.BattleMap).Count, "bar 1 defeat must NOT drop loot");
         var bar2 = world.FindMob(fight.BodyUid)!;
         Assert.AreEqual(PinkBeanData.BodyPhaseHps[1], bar2.MaxHp);
+        var take1 = world.Tick(16, [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)]).MobTakes;
+        Assert.IsTrue(take1.Contains((bar1.Uid, PinkBeanData.BattleMap)), "bar 1 entity must depart silently via MobTake");
 
         // Re-joining BattleMap during body phase (e.g. returning from banish room) must NOT reset room.Started or respawn throne.
         world.RequireBossReady = true;
@@ -254,17 +259,21 @@ public sealed class PinkBeanFightTests
         Assert.AreEqual(0, fight.ThroneUid, "body-phase JoinRoom must not respawn throne");
         Assert.AreEqual(2, fight.BodyStage);
 
-        // Bar 2 defeated -> stage 3 (33.6B), NO drops, NOT ended.
-        KillMob(world, bar2.Uid);
+        // Bar 2 defeated -> stage 3 (33.6B), NO drops, NOT ended, NO die1/cpb_body_die (HpLeft > 0 + MobTake).
+        var bar2Hits = KillMob(world, bar2.Uid, expectDeathHit: false);
+        Assert.IsTrue(bar2Hits.All(h => h.Uid != bar2.Uid || h.HpLeft > 0), "bar 2->3 must NOT emit HpLeft=0 (no die1/cpb_body_die)");
         Assert.AreEqual(3, fight.BodyStage);
         Assert.IsFalse(room.Ended, "bar 2 defeat must NOT end the room");
         Assert.AreEqual(0, world.DropsOn(PinkBeanData.BattleMap).Count, "bar 2 defeat must NOT drop loot");
         var bar3 = world.FindMob(fight.BodyUid)!;
         Assert.AreEqual(PinkBeanData.BodyPhaseHps[2], bar3.MaxHp);
+        var take2 = world.Tick(16, [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)]).MobTakes;
+        Assert.IsTrue(take2.Contains((bar2.Uid, PinkBeanData.BattleMap)), "bar 2 entity must depart silently via MobTake");
 
-        // Bar 3 defeated -> 5m loot countdown, Ended=true, fight cleaned up.
+        // Bar 3 defeated -> real death hit (HpLeft == 0), 5m loot countdown, Ended=true, fight cleaned up.
         world.Events.Take<BossStateEvent>();
-        KillMob(world, bar3.Uid);
+        var bar3Hits = KillMob(world, bar3.Uid, expectDeathHit: true);
+        Assert.IsTrue(bar3Hits.Any(h => h.Uid == bar3.Uid && h.HpLeft == 0), "bar 3 true kill must emit HpLeft=0 for die1 + cpb_body_die");
         Assert.IsTrue(room.Ended, "bar 3 defeat must set Ended=true");
         Assert.AreEqual(BossRoomState.ClearedMs, room.LeftMs, "bar 3 defeat must set 5m loot countdown");
         Assert.IsNull(world.PinkBeanFightOf(PinkBeanData.BattleMap));
@@ -410,6 +419,14 @@ public sealed class PinkBeanFightTests
         Assert.IsFalse(rex.Statuses.Has(MobStatusKind.Reflect), "Rex must NOT gain Reflect");
         Assert.IsTrue(ariel.Statuses.Has(MobStatusKind.Reflect), "Ariel must gain 145/13 Reflect");
         Assert.AreNotEqual(0, fight.BossFlags & PinkBeanData.FlagReflectAriel);
+
+        // Striking a reflecting Pink Bean statue inflicts lethal 100% MaxHP FixedHurtEvent.
+        world.Events.Take<FixedHurtEvent>();
+        var ab = ariel.AimBounds ?? (ariel.X - 20, ariel.Y - 60, ariel.X + 20, ariel.Y);
+        world.Strike(PinkBeanData.BattleMap, (ab.Left + ab.Right) / 2f - 20f, ab.Bottom - 20f, true, new Random(1), Progression.Beginner, attacker: 1);
+        var reflects = world.Events.Take<FixedHurtEvent>();
+        Assert.IsTrue(reflects.Any(h => h.Owner == 1 && h.Pct == PinkBeanData.StatueReflectDamagePct && h.Pct == 100),
+            "reflecting Pink Bean statue must deal lethal 100% MaxHP FixedHurtEvent");
 
         // Transitioning to ground body 8820212 clears lingering Ariel green mists.
         var mist = world.SpawnArielGreenMist(fight);

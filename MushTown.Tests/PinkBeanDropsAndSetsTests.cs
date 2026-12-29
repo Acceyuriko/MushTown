@@ -36,8 +36,10 @@ public sealed class PinkBeanDropsAndSetsTests
         var data = JsonSerializer.Deserialize<DropData>(File.ReadAllText(dropPath))!;
         var table = new DropTable(data);
 
-        // No Dea Sidus Earring (1032241) per plan/Grandis.
+        // No Dea Sidus Earring (1032241) or Soul Shard (2431661) per plan/project scope.
         Assert.IsFalse(data.Items.Any(i => i.Item == 1032241), "must NOT drop Dea Sidus Earring");
+        Assert.IsFalse(data.Items.Any(i => i.Item == 2431661), "must NOT drop Soul Shard 2431661");
+        Assert.AreEqual(9, data.Items.Count);
 
         void CheckRow(int itemId, double chance, long splitPrice = 0)
         {
@@ -48,7 +50,6 @@ public sealed class PinkBeanDropsAndSetsTests
         }
 
         CheckRow(PinkBeanData.DailyCrystalId, 1.0, PinkBeanData.DailyCrystalPrice);
-        CheckRow(PinkBeanData.SoulShardId, 0.8);
         CheckRow(PinkBeanData.PinkHolyCupId, 0.6);
         CheckRow(PinkBeanData.GoldenCloverBeltId, 0.6);
         CheckRow(PinkBeanData.BlackBeanMarkId, 0.35);

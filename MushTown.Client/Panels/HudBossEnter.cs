@@ -48,10 +48,10 @@ public sealed class BossEnterWindow : UiWindow
 
     internal int PickedIndex => _picked;
 
-    internal void UpdateKeys(InputController input)
+    internal bool UpdateKeys(InputController input)
     {
         var diffs = Difficulties;
-        if (diffs.Count == 0 || Family is not { } family) return;
+        if (diffs.Count == 0 || Family is not { } family) return false;
         if (input.Fresh(Keys.Up))
         {
             int next = Math.Min(diffs.Count - 1, _picked + 1); // row 0 is at the bottom; Up steps to higher rows
@@ -64,9 +64,12 @@ public sealed class BossEnterWindow : UiWindow
         }
         else if (input.Fresh(Keys.Space) || input.Fresh(Keys.Enter))
         {
-            if (_posedMember || (_game.PartyMembers.Length > 0 && !_game.PartyLeader)) return;
-            if (_game.EnterBossRoom(family, diffs[_picked])) Hide();
+            if (!_posedMember && (_game.PartyMembers.Length == 0 || _game.PartyLeader)
+                && _game.EnterBossRoom(family, diffs[_picked]))
+                Hide();
+            return true; // consume confirm key so it never bleeds through to TalkNearest
         }
+        return false;
     }
 
     private bool _posedMember;

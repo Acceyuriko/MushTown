@@ -34,7 +34,10 @@ public partial class MushTownGame
             throw new InvalidDataException("tomb.json has the wrong frame count: re-run the export");
         foreach (var f in _deathTomb.Frames) LoadTexture(f.Image);
         foreach (string f in new[] { "wm_pop_top.png", "wm_pop_mid.png", "wm_pop_bottom.png", "wm_pop_yes_n.png", "wm_pop_yes_h.png", "wm_pop_yes_p.png",
-            "revive_top.png", "revive_bottom.png", "revive_exist.png", "revive_banish.png", "revive_ok_n.png", "revive_ok_h.png", "revive_ok_p.png" })
+            "revive_top.png", "revive_bottom.png", "revive_exist.png", "revive_banish.png", "revive_ok_n.png", "revive_ok_h.png", "revive_ok_p.png",
+            "revive_timer_back.png", "revive_timer_fill.png", "revive_timer_edge.png",
+            "revive_num_0.png", "revive_num_1.png", "revive_num_2.png", "revive_num_3.png", "revive_num_4.png",
+            "revive_num_5.png", "revive_num_6.png", "revive_num_7.png", "revive_num_8.png", "revive_num_9.png" })
             LoadTexture("ui/" + f);
     }
 
@@ -209,16 +212,84 @@ public partial class MushTownGame
         Art("ui/revive_top.png", 0, 0);
         Art("ui/revive_bottom.png", 0, _deathLay.Get("reviveBottomY", 109));
         Art(text, textX, textY);
-        var timer = new GameObject { NoHit = true };
-        timer.Add(new Rect(new Rectangle(0, _deathLay.Get("reviveTimerY", 147), w, _deathLay.Get("reviveTimerH", 22))));
-        timer.Add(new Text { Value = DeathTimerText, Ink = new Color(255, 245, 160), Align = TextAlign.Center, Line = TextLine.Middle, Font = LabelFont.Small });
-        o.AddChild(timer);
+        var gauge = new GameObject { NoHit = true };
+        gauge.Add(new Rect(new Rectangle(0, 0, w, h)));
+        gauge.Add(new ReviveTimerGauge(() => _deathAutoReviveMs, DeathAutoReviveMs, _deathLay, key => _textures.TryGet(key, out var t) ? t : null));
+        o.AddChild(gauge);
         var ok = new GameObject();
         ok.Add(new Rect(new Rectangle(_deathLay.Get("reviveOkX", 171), _deathLay.Get("reviveOkY", 174), _deathLay.Get("reviveOkW", 84), _deathLay.Get("reviveOkH", 31))));
         ok.Add(new Button { LegacyId = "ui/revive_ok", Kind = ButtonKind.Click, OnClick = Revive }); // a non-empty id is the hover tick
         ok.Add(new Image("ui/revive_ok"));
         o.AddChild(ok);
         return o;
+    }
+
+    internal static int ReviveGaugeEdgeY(int fillY, int fillH, int edgeOy) => fillY + fillH - edgeOy;
+
+    // Draws the official WZ autoRevive timer gauge (back + clipped fill + right-edge spark + centered digit sprites)
+    // inside the dark-blue trough of UIWindow2.img/Revive. Gracefully falls back to text before re-export.
+    private sealed class ReviveTimerGauge : Component, IDrawable
+    {
+        private readonly Func<float> _leftMs;
+        private readonly float _totalMs;
+        private readonly PanelLayout _lay;
+        private readonly Func<string, Microsoft.Xna.Framework.Graphics.Texture2D?> _texOrNull;
+
+        public ReviveTimerGauge(Func<float> leftMs, float totalMs, PanelLayout lay, Func<string, Microsoft.Xna.Framework.Graphics.Texture2D?> texOrNull)
+        {
+            _leftMs = leftMs;
+            _totalMs = Math.Max(1f, totalMs);
+            _lay = lay;
+            _texOrNull = texOrNull;
+        }
+
+        public void Draw(UiGfx gfx)
+        {
+            var r = Owner.Get<Rect>()!.Screen;
+            float leftMs = Math.Max(0f, _leftMs());
+            float ratio = Math.Clamp(leftMs / _totalMs, 0f, 1f);
+            int backX = r.X + _lay.Get("reviveGaugeBackX", 26);
+            int backY = r.Y + _lay.Get("reviveGaugeBackY", 111);
+            int fillX = r.X + _lay.Get("reviveGaugeFillX", 30);
+            int fillY = r.Y + _lay.Get("reviveGaugeFillY", 115);
+            int fillMaxW = _lay.Get("reviveGaugeFillW", 366);
+            int fillH = _lay.Get("reviveGaugeFillH", 12);
+            int fillW = (int)MathF.Round(fillMaxW * ratio);
+
+            if (_texOrNull("ui/revive_timer_back.png") is { } back)
+                gfx.Sb.Draw(back, new Vector2(backX, backY), Color.White);
+            if (fillW > 0 && _texOrNull("ui/revive_timer_fill.png") is { } fill)
+                gfx.Sb.Draw(fill, new Rectangle(fillX, fillY, fillW, Math.Min(fillH, fill.Height)),
+                    new Rectangle(0, 0, Math.Min(fillW, fill.Width), Math.Min(fillH, fill.Height)), Color.White);
+            if (fillW > 0 && fillW < fillMaxW && _texOrNull("ui/revive_timer_edge.png") is { } edge)
+            {
+                int edgeX = fillX + fillW - _lay.Get("reviveGaugeEdgeOx", 5);
+                int edgeY = ReviveGaugeEdgeY(fillY, fillH, _lay.Get("reviveGaugeEdgeOy", 16)); // origin=(5,16) anchors to fill bottom (127-16=111, inside 111..133 trough)
+                gfx.Sb.Draw(edge, new Vector2(edgeX, edgeY), Color.White);
+            }
+
+            string secs = Math.Max(0, (int)MathF.Ceiling(leftMs / 1000f)).ToString();
+            int cx = r.X + _lay.Get("reviveNumCenterX", 213);
+            int cy = r.Y + _lay.Get("reviveNumCenterY", 121);
+            int gap = _lay.Get("reviveNumGap", 1);
+            bool hasDigits = secs.All(c => _texOrNull($"ui/revive_num_{c}.png") != null);
+            if (hasDigits)
+            {
+                int totalW = secs.Sum(c => _texOrNull($"ui/revive_num_{c}.png")!.Width) + Math.Max(0, secs.Length - 1) * gap;
+                int x = cx - totalW / 2;
+                foreach (char c in secs)
+                {
+                    var d = _texOrNull($"ui/revive_num_{c}.png")!;
+                    gfx.Sb.Draw(d, new Vector2(x, cy - d.Height / 2), Color.White);
+                    x += d.Width + gap;
+                }
+            }
+            else
+            {
+                var label = gfx.Ui.GetSmall($"{secs}s");
+                gfx.Sb.Draw(label, new Vector2(cx - label.Width / 2, cy - label.Height / 2), new Color(255, 245, 160));
+            }
+        }
     }
 
     // Which popup stands while he is dead: the town one, or in a boss room the one for the count this death left (none until that count is told).

@@ -1934,11 +1934,10 @@ public static partial class Export
         return true;
     }
 
-    // Exports Chaos Pink Bean drops (1162025 pocket, 1132272 belt, 1022232 eye, 1003621 hat, 1052526 suit) and Soul Shard 2431661 (CPB-4).
+    // Exports Chaos Pink Bean drops (1162025 pocket, 1132272 belt, 1022232 eye, 1003621 hat, 1052526 suit) (CPB-4).
     private static bool ExportPinkBeanItems(WzRoot baseRoot, WzRoot str, string outDir, HashSet<string> saved)
     {
         var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
-        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
         var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
         var onlyEquips = new HashSet<int>(PinkBeanData.EquipIds);
         var equips = ReadEquips(chara, str, baseRoot, effect, onlyEquips);
@@ -1950,39 +1949,7 @@ public static partial class Export
                 if (!ExportCharacter(baseRoot, chara, outDir, action, gear: row.gear, gearBeginner: row.beginner, gearGroup: row.group, effectRoot: effect))
                     return false;
         }
-        if (!WriteEquips(equips, chara, outDir, saved)) return false;
-        return ExportPinkBeanConsumables(item, str, outDir);
-    }
-
-    private static bool ExportPinkBeanConsumables(WzRoot item, WzRoot str, string outDir)
-    {
-        foreach (int id in PinkBeanData.DropConsumeIds)
-        {
-            string key = id.ToString("D8");
-            string path = $"Consume/{key[..4]}.img/{key}";
-            var info = item.Find($"{path}/info");
-            string name = str.Find($@"Consume.img\{id}\name")?.GetValueEx<string>("") ?? "";
-            string desc = CleanDesc(str.Find($@"Consume.img\{id}\desc")?.GetValueEx<string>("") ?? "", "");
-            int iconW = info == null ? 0 : UiPng.Width(item, "Item", $"{path}/info/icon");
-            if (name == "" || iconW <= 0)
-            {
-                Console.WriteLine($"Pink Bean consume {id} has no name or no icon width");
-                return false;
-            }
-            var data = new ItemData
-            {
-                ItemId = id,
-                Name = name,
-                Image = $"item/{id}.png",
-                Desc = desc,
-                IconW = iconW,
-            };
-            if (!UiPng.Save(item, "Item", $"{path}/info/icon", Path.Combine(outDir, data.Image)))
-                return false;
-            WriteJson(Path.Combine(outDir, "item", $"{id}.json"), data);
-        }
-        Console.WriteLine($"Pink Bean consume: {string.Join(" ", PinkBeanData.DropConsumeIds)}");
-        return true;
+        return WriteEquips(equips, chara, outDir, saved);
     }
 
     private static List<EquipExport>? ReadEquips(WzRoot chara, WzRoot str, WzRoot baseRoot, WzRoot effectRoot, HashSet<int>? onlyIds = null)

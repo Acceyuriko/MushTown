@@ -318,12 +318,12 @@ public partial class MushTownGame
         {
             if (_bossEnterWindow.Show)
             {
-                _bossEnterWindow.UpdateKeys(_hud.Input);
+                if (_bossEnterWindow.UpdateKeys(_hud.Input)) return false; // consume Space/Enter so it never bleeds into TalkNearest
                 kb = new KeyboardState();
             }
             else if (_bossWindow.Show)
             {
-                _bossWindow.UpdateKeys(_hud.Input);
+                if (_bossWindow.UpdateKeys(_hud.Input)) return false;
                 kb = new KeyboardState();
             }
         }

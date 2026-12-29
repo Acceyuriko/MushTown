@@ -408,15 +408,21 @@ public static partial class Export
             ("background_top", "revive_top"), ("background_bottom", "revive_bottom"),
             ("top/deathcountExist", "revive_exist"), ("top/deathcountBanish", "revive_banish"),
             ("btYes/normal/0", "revive_ok_n"), ("btYes/mouseOver/0", "revive_ok_h"), ("btYes/pressed/0", "revive_ok_p"),
+            ("autoRevive/timerGaugeBack", "revive_timer_back"),
+            ("autoRevive/timerGauge", "revive_timer_fill"),
+            ("autoRevive/timerGaugeEdge", "revive_timer_edge"),
         })
             if (!UiPng.Save(ui, "UI", $"UIWindow2.img/Revive/{node}", Path.Combine(outDir, "ui", $"{file}.png")))
+                return false;
+        for (int d = 0; d <= 9; d++)
+            if (!UiPng.Save(ui, "UI", $"UIWindow2.img/Revive/number/{d}", Path.Combine(outDir, "ui", $"revive_num_{d}.png")))
                 return false;
         var tomb = new UiFramesData();
         for (int f = 0; f < 20; f++)
             if (!AddDeathFrame(tomb, effect, "Effect", $"Tomb.img/fall/{f}", $"effect/tomb/{f}.png", outDir))
                 return false;
         WriteJson(Path.Combine(outDir, "effect", "tomb.json"), tomb);
-        Console.WriteLine("death: tomb 20 frames, revive popup 7 pictures");
+        Console.WriteLine("death: tomb 20 frames, revive popup 10 pictures + 10 digits");
         return true;
     }
 

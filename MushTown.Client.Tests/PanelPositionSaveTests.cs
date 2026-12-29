@@ -388,7 +388,7 @@ public class PanelPositionSaveTests
                 };
                 s.PanelStates = new Dictionary<string, bool>
                 {
-                    [MushTownGame.StateChatMinimised] = true,
+                    [MushTownGame.StateChatMinimised] = false,
                     [MushTownGame.StateInventoryWide] = true,
                 };
             });
@@ -402,7 +402,7 @@ public class PanelPositionSaveTests
             shotGame.ApplySavedPanelStatesAndPositions();
             Assert.AreEqual(defaultEquip, equip.Pos);
             Assert.IsFalse(TestGame.Get<bool>(shotGame, "_invPlaced"));
-            Assert.IsFalse(Field<bool>(chat, "_minimised"));
+            Assert.IsTrue(Field<bool>(chat, "_minimised"), "shot mode keeps chat default minimised instead of applying saved false");
             Assert.IsFalse(TestGame.Get<bool>(shotGame, "_invWide"));
 
             // Attempting to drag/save in shot mode must not modify settings.json.

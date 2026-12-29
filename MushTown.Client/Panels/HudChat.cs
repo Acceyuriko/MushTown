@@ -33,7 +33,7 @@ public sealed class ChatWindow : UiWindow
     private readonly Action<string> _send;
     private readonly ChatLog _log;
     private readonly TextField _field;
-    private bool _minimised; // the chat is folded into one line
+    private bool _minimised = true; // default folded into one line (saved PanelStates can reopen it)
     private bool _partyTarget; // the line goes to the party instead of the world
     private int _wheel; // the wheel value of the last frame
     private bool _foldWhenDone;          // Enter opened the folded chat: it folds again when the input leaves

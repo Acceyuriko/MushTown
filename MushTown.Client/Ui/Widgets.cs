@@ -728,18 +728,20 @@ public sealed class LiveTint : Component, IDrawable
     private readonly string? _arrowTex;
     public LiveTint(Func<(string Text, Color Ink)> row, int dx, int dy, bool underline = false, int px = 0, Func<bool>? highlight = null, string? arrowTex = null)
     { _row = row; _dx = dx; _dy = dy; _underline = underline; _px = px; _highlight = highlight; _arrowTex = arrowTex; }
+    internal static (int ArrowX, int TextX) OptionDrawXs(int rectX, int dx, int arrowW, bool hasArrow) =>
+        hasArrow ? (rectX + dx, rectX + dx + arrowW + 3) : (rectX + dx, rectX + dx);
+
     public void Draw(UiGfx gfx)
     {
         var r = Owner.Get<Rect>()!.Screen;
         var (text, ink) = _row();
         var t = _px > 0 ? gfx.Ui.GetSized(text, _px) : gfx.Ui.GetSmall(text);
-        int x = r.X + _dx, y = r.Y + _dy;
+        int y = r.Y + _dy;
         bool active = gfx.Hovered == Owner || (_highlight?.Invoke() ?? false);
-        if (active && _arrowTex != null)
-        {
-            var arrow = gfx.Tex(_arrowTex);
-            gfx.Sb.Draw(arrow, new Vector2(x - arrow.Width - 3, y + (gfx.Ui.SmallInk.Height - arrow.Height) / 2), Color.White);
-        }
+        Texture2D? arrow = _arrowTex != null ? gfx.Tex(_arrowTex) : null;
+        var (arrowX, x) = OptionDrawXs(r.X, _dx, arrow?.Width ?? 0, arrow != null);
+        if (active && arrow != null)
+            gfx.Sb.Draw(arrow, new Vector2(arrowX, y + (gfx.Ui.SmallInk.Height - arrow.Height) / 2), Color.White);
         gfx.Sb.Draw(t, new Vector2(x, y), ink);
         if (_underline && active)
             gfx.Sb.Draw(gfx.Pixel, new Rectangle(x, y + gfx.Ui.SmallInk.Top + gfx.Ui.SmallInk.Height + 1, t.Width, 1), ink);

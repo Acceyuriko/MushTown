@@ -91,10 +91,10 @@ public sealed class BossWindow : UiWindow
         _scroll = Math.Clamp(_scroll, 0, MaxScroll(Rows.Count));
     }
 
-    internal void UpdateKeys(InputController input)
+    internal bool UpdateKeys(InputController input)
     {
         var rows = Rows;
-        if (rows.Count == 0) return;
+        if (rows.Count == 0) return false;
         if (input.Fresh(Keys.Up))
         {
             if (_sel > 0) { _sel--; EnsureSelVisible(); Dirty = true; }
@@ -110,7 +110,9 @@ public sealed class BossWindow : UiWindow
                 _game.EnterBossLobby(fam);
                 Hide();
             }
+            return true; // consume confirm key so it never bleeds through to TalkNearest
         }
+        return false;
     }
 
     // The entry button is live when the family has its official exit and the player is not already

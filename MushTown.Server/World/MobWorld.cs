@@ -204,6 +204,8 @@ public sealed partial class MobWorld
                 {
                     if (m.MobId == CygnusData.GroupMihileMob)
                         Events.Raise(new FixedHurtEvent(m.Map, 0, attacker, ShakeForce: 150, FlatDamage: CygnusData.MihileReflectDamage));
+                    else if (PinkBeanData.StatueIds.Contains(m.MobId))
+                        Events.Raise(new FixedHurtEvent(m.Map, PinkBeanData.StatueReflectDamagePct, attacker, ShakeForce: 150));
                     else
                         Events.Raise(new FixedHurtEvent(m.Map, GolluxData.ReflectDamagePct, attacker, ShakeForce: 150));
                 }

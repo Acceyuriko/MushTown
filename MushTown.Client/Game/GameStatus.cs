@@ -52,6 +52,43 @@ public partial class MushTownGame
         num.X = _mover.X; num.Y = _mover.Y - 90;
     }
 
+    internal enum HeadDebuffKind { Stun, Reverse, Poison, Seal, Zombify }
+
+    // Collects active single-slot overhead debuff icons (pos=1) in a stable rotation order.
+    // Body/feet/special effects (Blind, Slow, Seduce, Petrify, Burn, Hat, Tornado, Bomb) draw separately.
+    internal static List<HeadDebuffKind> CollectHeadDebuffs(bool stunned, bool reversed, bool poisoned, bool sealed_, bool zombified)
+    {
+        var list = new List<HeadDebuffKind>(5);
+        if (stunned) list.Add(HeadDebuffKind.Stun);
+        if (reversed) list.Add(HeadDebuffKind.Reverse);
+        if (poisoned) list.Add(HeadDebuffKind.Poison);
+        if (sealed_) list.Add(HeadDebuffKind.Seal);
+        if (zombified) list.Add(HeadDebuffKind.Zombify);
+        return list;
+    }
+
+    internal static HeadDebuffKind? PickHeadDebuff(IReadOnlyList<HeadDebuffKind> active, double timeMs)
+    {
+        if (active.Count == 0) return null;
+        int slot = (int)Math.Max(0, Math.Floor(timeMs / 1000.0)) % active.Count;
+        return active[slot];
+    }
+
+    private void DrawRotatingHeadDebuff(bool stunned, bool reversed, bool poisoned, bool sealed_, bool zombified, int centerX, int feetY)
+    {
+        var pick = PickHeadDebuff(CollectHeadDebuffs(stunned, reversed, poisoned, sealed_, zombified), TimeMs);
+        if (pick == null) return;
+        int headUp = _buffLay.Get("statusHeadUp", 68);
+        switch (pick.Value)
+        {
+            case HeadDebuffKind.Stun: DrawStatusHead(PlayerStatus.Stun, centerX, feetY); break;
+            case HeadDebuffKind.Reverse: DrawStatusHead(PlayerStatus.Reverse, centerX, feetY); break;
+            case HeadDebuffKind.Poison: DrawStatusHead(PlayerStatus.Poison, centerX, feetY); break;
+            case HeadDebuffKind.Seal: DrawFrameAt(LoadCraStatusArt("seal"), centerX, feetY - headUp, (int)TimeMs); break;
+            case HeadDebuffKind.Zombify: DrawFrameAt(LoadCraStatusArt("cygnus_zombie"), centerX, feetY - headUp, (int)TimeMs); break;
+        }
+    }
+
     // The animation of a status on the character whose body centre is at centerX. WZ affected with pos = 1 has its anchor at the top of the head, statusHeadUp px
     // over the feet; Blind's has no pos: its anchor is at the feet. It loops on the shared clock; Blind's plays from ageMs after it was put on (its last picture
     // stays). Loaded the first time it is drawn.

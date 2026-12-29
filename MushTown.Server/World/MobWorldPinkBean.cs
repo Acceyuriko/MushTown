@@ -179,6 +179,10 @@ public sealed partial class MobWorld
 
         if (f.BodyStage < 3)
         {
+            // Must set m.Hp = 1 BEFORE HitPipeline reads m.Hp to emit the Hit frame, otherwise HpLeft=0 triggers die1 + cpb_body_die.
+            // Remove the old bar entity silently via FightTake while spawning the fresh next bar.
+            m.Hp = 1;
+            FightTake(m);
             int nextStage = f.BodyStage + 1;
             SpawnPinkBeanBody(f, nextStage, m.X, m.Y, m.FacingRight);
             var roomPlayers = Players.Snapshot().Concat(_tickPlayers)

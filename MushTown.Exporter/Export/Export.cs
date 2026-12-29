@@ -499,7 +499,7 @@ public static partial class Export
             Environment.ExitCode = 1;
             return;
         }
-        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportPrincessNoConsumables(item, str, outDir) || !ExportPinkBeanConsumables(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
+        if (!ExportPotions(item, str, outDir) || !ExportEtcItems(item, str, outDir) || !ExportVStones(etc, item, str, outDir) || !ExportHonorMedals(item, str, outDir) || !ExportCraPieces(item, str, outDir) || !ExportCygnusPieces(item, str, outDir) || !ExportPrincessNoConsumables(item, str, outDir) || !ExportChairs(baseRoot, item, str, outDir, saved) || !ExportMesoIcons(item, outDir) || !ExportSymbols(chara, str, outDir))
         {
             Environment.ExitCode = 1;
             return;

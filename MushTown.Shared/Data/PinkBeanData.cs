@@ -20,11 +20,9 @@ public static class PinkBeanData
     public const int BlackBeanMarkId = 1022232;       // Eye Decoration (Ay)
     public const int ChaosHatId = 1003621;            // Cap (Cp)
     public const int ChaosSuitId = 1052526;           // Longcoat (MaPn)
-    public const int SoulShardId = 2431661;           // Soul Shard (Consume)
     public const int DailyCrystalId = 4001886;        // Intense Power Crystal (Daily)
     public const int DailyCrystalPrice = 12_800_000;  // GMS v273 Heroic 5x (2,560,000 * 5)
     public static readonly int[] EquipIds = { PinkHolyCupId, GoldenCloverBeltId, BlackBeanMarkId, ChaosHatId, ChaosSuitId };
-    public static readonly int[] DropConsumeIds = { SoulShardId };
 
     public const int LobbyNpc = 2141001;     // Forgotten Temple Keeper (opens Boss Entry window)
     public const int GateNpc = 2141002;      // Exit NPC (returns to LobbyMap)
@@ -86,8 +84,8 @@ public static class PinkBeanData
     public const int StatueStartCdMs = 3_000;
     public const int StatueAttackCdMs = 6_000;
     public const int StatueSkillCdMs = 18_000;
-    public const int StatueReflectDurationMs = 15_000;   // Rex S1 / Hugin 145/15 / Munin 145/15
-    public const int StatueReflectDamagePct = 10;        // [未核实] reuse GolluxData.ReflectDamagePct magnitude
+    public const int StatueReflectDurationMs = 15_000;   // Hugin 145/15, Munin 145/15, Ariel 145/13
+    public const int StatueReflectDamagePct = 100;       // [未核实] KMST1125 _Canvas 145/13,15 lacks flat dmg; lethal 100% MaxHP FixedHurtEvent (respects active invincibility)
     public const int DeadlyAttackPct = 99;               // 1/1 via FixedHurtEvent (respects active invincibility, skips passive)
     public const int StatueAttack2Pct = 35;              // [未核实] non-fixed damage statue hits
     public const int StatueAttack3Pct = 30;

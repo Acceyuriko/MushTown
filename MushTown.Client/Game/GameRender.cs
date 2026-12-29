@@ -62,15 +62,15 @@ public partial class MushTownGame
                     DrawAvatarFaded(OwnFaded, charX, charY, (x, y) => DrawAvatar(x, y, _mover.Action, _combat.Frame, _mover.FacingRight, chara, tint: HurtTint));
                 if (_chairId != 0) DrawChairLayer(_chairId, _chairElapsedMs, feetX, feetY, front: true);
                 DrawMoveFx(_moveFx, front: true);
-                if (_combat.Fighter.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, charY));
+                var ownHeadDebuffs = CollectHeadDebuffs(_combat.Fighter.Stunned, _combat.Fighter.Reversed, _combat.Fighter.Poisoned, _combat.Fighter.Sealed, _combat.Fighter.Zombified);
+                if (ownHeadDebuffs.Count > 0)
+                    onCharDraws.Add(() => DrawRotatingHeadDebuff(_combat.Fighter.Stunned, _combat.Fighter.Reversed, _combat.Fighter.Poisoned, _combat.Fighter.Sealed, _combat.Fighter.Zombified, centerX, charY));
                 if (_combat.Fighter.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, charY));
-                if (_combat.Fighter.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, charY));
-                if (_combat.Fighter.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, charY));
                 if (_combat.Fighter.Blinded) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, charY, _combat.Fighter.BlindAgeMs));
-                if (_combat.Fighter.Sealed || _combat.Fighter.Seduced || _combat.Fighter.Petrified || _combat.Fighter.BurnStacks > 0 || _combat.Fighter.PierreHat != 0)
-                    onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, charY, _combat.Fighter.Sealed, _combat.Fighter.Seduced, _combat.Fighter.Petrified, _combat.Fighter.BurnStacks, _combat.Fighter.PierreHat));
-                if (_combat.Fighter.Zombified || _combat.Fighter.Tornadoed)
-                    onCharDraws.Add(() => DrawCygnusPlayerStatuses(centerX, charY, _combat.Fighter.Zombified, _combat.Fighter.Tornadoed));
+                if (_combat.Fighter.Seduced || _combat.Fighter.Petrified || _combat.Fighter.BurnStacks > 0 || _combat.Fighter.PierreHat != 0)
+                    onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, charY, sealed_: false, _combat.Fighter.Seduced, _combat.Fighter.Petrified, _combat.Fighter.BurnStacks, _combat.Fighter.PierreHat));
+                if (_combat.Fighter.Tornadoed)
+                    onCharDraws.Add(() => DrawCygnusPlayerStatuses(centerX, charY, zombified: false, _combat.Fighter.Tornadoed));
                 if (_golluxBombLeftMs > 0f) onCharDraws.Add(() => DrawGolluxBombIcon(centerX, charY));
             }
             if (chara != null)
@@ -119,13 +119,12 @@ public partial class MushTownGame
                     }
                     if (r.ChairId != 0) DrawChairLayer(r.ChairId, r.ChairElapsedMs, rx, ry, front: true);
                     DrawMoveFx(r.MoveFx, front: true);
-                    if (r.Stunned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Stun, centerX, py));
+                    if (r.Stunned || r.Reversed || r.Poisoned || r.Sealed)
+                        onCharDraws.Add(() => DrawRotatingHeadDebuff(r.Stunned, r.Reversed, r.Poisoned, r.Sealed, zombified: false, centerX, py));
                     if (r.Slowed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Slow, centerX, py));
-                    if (r.Reversed) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Reverse, centerX, py));
-                    if (r.Poisoned) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Poison, centerX, py));
                     if (r.BlindSince is { } since) onCharDraws.Add(() => DrawStatusHead(PlayerStatus.Blind, centerX, py, _timeMs - since));
-                    if (r.Sealed || r.Seduced || r.Petrified || r.BurnStacks > 0 || r.PierreHat != 0)
-                        onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, py, r.Sealed, r.Seduced, r.Petrified, r.BurnStacks, r.PierreHat));
+                    if (r.Seduced || r.Petrified || r.BurnStacks > 0 || r.PierreHat != 0)
+                        onCharDraws.Add(() => DrawCraPlayerStatuses(centerX, py, sealed_: false, r.Seduced, r.Petrified, r.BurnStacks, r.PierreHat));
                 }
                 int hpPct = PartyHpOf(r.Id);
                 if (hpPct >= 0)

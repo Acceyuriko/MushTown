@@ -4,7 +4,6 @@
   "MesoMax": 0,
   "Items": [
     { "Item": 4001886, "Chance": 1, "Count": 1, "SplitPrice": 12800000 },
-    { "Item": 2431661, "Chance": 0.8, "Count": 1 },
     { "Item": 1162025, "Chance": 0.6, "Count": 1 },
     { "Item": 1132272, "Chance": 0.6, "Count": 1 },
     { "Item": 1022232, "Chance": 0.35, "Count": 1 },

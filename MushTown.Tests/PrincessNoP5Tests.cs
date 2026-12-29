@@ -35,7 +35,8 @@ public sealed class PrincessNoP5Tests
         var table = JsonSerializer.Deserialize<DropData>(File.ReadAllText(path))!;
         Assert.AreEqual(PrincessNoData.BossMob, table.MobId);
         Assert.IsFalse(table.Items.Any(i => i.Item == 2432758), "effect coupon 2432758 must be skipped");
-        Assert.AreEqual(17, table.Items.Count, "18 Grandis entries minus skipped 2432758");
+        Assert.IsFalse(table.Items.Any(i => i.Item == 2590006), "Soul Enchanter 2590006 must be excluded");
+        Assert.AreEqual(16, table.Items.Count, "18 Grandis entries minus 2432758 and 2590006");
 
         var crystal = table.Items.Single(i => i.Item == ItemData.WeeklyPowerCrystal);
         Assert.AreEqual(PrincessNoData.CrystalPrice, crystal.SplitPrice);
