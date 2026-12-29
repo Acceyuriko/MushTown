@@ -250,21 +250,29 @@ public static class PortalRules
     public const int NoTarget = 999999999; // tm with no target (spawns, one-way entrances, return doors with Return set)
     public const int ArrivalLookUp = 10; // arrival search starts this far above the portal point
     public const int Visible = 2; // pt of a portal the minimap draws
+    public const int Contact = 3; // pt of a contact portal: entering its hRange/vRange rectangle travels (never Up)
+    public const int ContactDefaultRange = 100; // fallback when a contact portal omits hRange/vRange; unverified
 }
 
 // One portal: ↑ walks into (Tm, Tn), unless Tm is NoTarget (a dead end).
+// A pt=3 contact portal has no art: entering [X-HRange/2, X+HRange/2) x
+// [Y-VRange/2, Y+VRange/2) travels by itself, separate from the Up doors.
 // A Return portal with Tm == NoTarget goes back to BossReturnMap instead.
-// Live portals also carry art frames; dead ones have no Frames.
+// Live Up doors also carry art frames; dead ones and contact doors have no Frames.
 public sealed class PortalItem
 {
     public string Pn { get; set; } = "";
-    public int Pt { get; set; } // the portal type: 0 spawn, 1 hidden, 2 visible, 6/7/10 script (the minimap draws only 2)
+    public int Pt { get; set; } // the portal type: 0 spawn, 1 hidden, 2 visible, 3 contact, 6/7/10 script (the minimap draws only 2)
     public int X { get; set; }
     public int Y { get; set; }
     public int Tm { get; set; }
     public string Tn { get; set; } = "";
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Return { get; set; } // the boss field's way back to the map the player entered from
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int HRange { get; set; } // pt=3: WZ hRange, full width of the automatic rectangle centered on X
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int VRange { get; set; } // pt=3: WZ vRange, full height of the automatic rectangle centered on Y
     public List<PortalFrame> Frames { get; set; } = new();
 }
 

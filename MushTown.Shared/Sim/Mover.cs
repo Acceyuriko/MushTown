@@ -68,6 +68,7 @@ public sealed class PlayerMover : Component
     private int _dropFrames; // down+jump: skip landings until this hits 0
     private int _portalCooldown; // travel cooldown, ticks down alongside the beat
     private int _grabCooldown; // ladder re-grab block after jumping off or mounting the top
+    private PortalItem? _contactPortal; // the pt=3 portal the feet were inside last step (entry fires once)
 
     // Stop all motion: still speeds, no ladder, no drop-through. Called by a
     // ladder grab, a travel and a knock; the Client zeroes its own lock separately.
@@ -107,8 +108,13 @@ public sealed class PlayerMover : Component
     public void OnTravel()
     {
         Reset();
+        _contactPortal = null;
         _portalCooldown = PortalCooldown;
     }
+
+    // The feet already stand inside a contact portal (login, respawn, map
+    // arrival): seed it so only a fresh entry travels.
+    public void SeedContactPortal(PortalItem? p) => _contactPortal = p;
 
     public override void Update(float dt)
     {
@@ -123,6 +129,7 @@ public sealed class PlayerMover : Component
         // standing in range with Up held needs a fresh tap, so arrivals never
         // ping-pong back.
         var portal = SceneMath.FindPortal(Map.Portals, X, Y, PortalAllowed, ScriptPortal);
+        var contact = SceneMath.FindContactPortal(Map.Portals, X, Y, PortalAllowed);
         bool wantPortal = Input.UpPressed || (Input.Up && !WasInPortal);
         bool traveled = false;
         if (Climb == null && portal != null && wantPortal && _portalCooldown == 0 && !Input.Locked)
@@ -130,6 +137,12 @@ public sealed class PlayerMover : Component
             Travel = portal; // the Client switches maps after the step, then re-seeds WasInPortal
             traveled = true;
         }
+        else if (contact != null && contact != _contactPortal && _portalCooldown == 0 && !Input.Locked)
+        {
+            Travel = contact; // a pt=3 contact portal: entering its rectangle travels with no Up press
+            traveled = true;
+        }
+        _contactPortal = contact;
         if (Climb == null && !traveled && _grabCooldown == 0 && (Input.Up || Input.Down) && !Input.Locked)
             GrabLadder(Input.Up, Input.Down);
         if (!traveled) WasInPortal = portal != null;

@@ -52,11 +52,16 @@ public sealed class SpawnSpreadTests
         CollectionAssert.AreEqual(new[] { -399, -315, -231 }, points.Select(p => p.X).ToList());
     }
 
-    // Three distinct X need right-left at least 2. Below that the export must fail, not skip.
+    // Three distinct X need right-left at least 2. Below that the spawn keeps
+    // its original point alone and the map logs it (never silently dropped).
     [TestMethod]
-    public void Spread_TooNarrow_ReturnsNull()
+    public void Spread_TooNarrow_KeepsOriginAsOnePoint()
     {
-        Assert.IsNull(Export.SpreadLife(Floor(0, 1, 100), Mob, 0, 100, Reach, new HashSet<(int X, int Y)>()));
+        var points = Spread(Floor(0, 1, 100), 0, 100);
+
+        CollectionAssert.AreEqual(new[] { 0 }, points.Select(p => p.X).ToList());
+        Assert.AreEqual(100, points[0].Cy);
+        Assert.AreEqual(Mob, points[0].MobId);
     }
 
     // The smallest platform that fits: right-left = 2, one pixel between the points.
@@ -115,11 +120,16 @@ public sealed class SpawnSpreadTests
         Assert.IsTrue(points.All(p => !used.Contains((p.X, p.Cy))));
     }
 
-    // A point off any platform is not a spawn the effect can spread.
+    // A point off any platform keeps its original coordinates alone.
     [TestMethod]
-    public void Spread_OffThePlatform_ReturnsNull()
+    public void Spread_OffThePlatform_KeepsOriginAsOnePoint()
     {
-        Assert.IsNull(Export.SpreadLife(Floor(0, 100, 100), Mob, 500, 100, Reach, new HashSet<(int X, int Y)>()));
+        var points = Spread(Floor(0, 100, 100), 500, 100);
+
+        Assert.AreEqual(1, points.Count);
+        Assert.AreEqual(500, points[0].X);
+        Assert.AreEqual(100, points[0].Cy);
+        Assert.AreEqual(Mob, points[0].MobId);
     }
 
     private static string Root => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
@@ -131,8 +141,10 @@ public sealed class SpawnSpreadTests
         return JsonSerializer.Deserialize<MapData>(File.ReadAllText(path))!;
     }
 
-    // The exported maps carry the Wheel's always-on spawn spread: every normal
-    // WZ life is 3 points, all on the ground, no two Life points share a spot.
+    // The open maps (lists/maps.json) carry the Wheel's always-on spawn spread:
+    // every normal WZ life is 3 points, all on the ground, no two Life points
+    // share a spot. The unopened Arcane raw exports hold the kept-single-point
+    // exceptions and are not checked here.
     [TestMethod]
     public void ExportedMaps_HaveThreeTimesTheLife_AllOnTheGround()
     {

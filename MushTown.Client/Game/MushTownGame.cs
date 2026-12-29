@@ -842,6 +842,7 @@ public partial class MushTownGame : Game
             Console.WriteLine($"fell out of the world at ({_mover.X:F0},{_mover.Y:F0}), respawned at spawn");
             Spawn();
             SnapCamera(); // teleport: snap, don't swoosh across the map
+            ReseedPortalState(); // the spawn spot, not the old one
         }
     }
 
@@ -905,8 +906,11 @@ public partial class MushTownGame : Game
     }
 
     // The arrival spot may be a portal: the mover must not step into it again.
-    private void ReseedPortalState() =>
+    private void ReseedPortalState()
+    {
         _mover.WasInPortal = SceneMath.FindPortal(_mapSession.Map.Portals, _mover.X, _mover.Y, _mover.PortalAllowed, _mover.ScriptPortal) != null;
+        _mover.SeedContactPortal(SceneMath.FindContactPortal(_mapSession.Map.Portals, _mover.X, _mover.Y, _mover.PortalAllowed));
+    }
 
     private bool _localGolluxRewardTicket;
 

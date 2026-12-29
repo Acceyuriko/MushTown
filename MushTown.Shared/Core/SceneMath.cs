@@ -78,6 +78,7 @@ public static class SceneMath
         PortalItem? best = null;
         foreach (var p in portals)
         {
+            if (p.Pt == PortalRules.Contact) continue; // contact portals travel on entering their rectangle, never on Up
             if (p.Tm == PortalRules.NoTarget && !p.Return && !(allowNoTarget?.Invoke(p) ?? false)) continue;
             if (allowed != null && !allowed(p)) continue;
             if (Math.Abs(px - p.X) > 25 || Math.Abs(py - p.Y) > 30) continue;
@@ -85,6 +86,26 @@ public static class SceneMath
             best = p;
         }
         return best;
+    }
+
+    // Contact portal catch (pt=3): the feet inside the WZ rectangle
+    // [X-hRange/2, X+hRange/2) x [Y-vRange/2, Y+vRange/2). This is a tentative
+    // project rule, not verified against the original client (T-20261230002256).
+    // Three assumptions wait for an in-game check: the half-open rectangle, the
+    // integer-division half ranges, and the later portal winning an overlap
+    // (reverse file order).
+    public static PortalItem? FindContactPortal(List<PortalItem> portals, float px, float py, Func<PortalItem, bool>? allowed = null)
+    {
+        for (int i = portals.Count - 1; i >= 0; i--)
+        {
+            var p = portals[i];
+            if (p.Pt != PortalRules.Contact || p.Tm == PortalRules.NoTarget) continue;
+            if (allowed != null && !allowed(p)) continue;
+            int halfW = p.HRange / 2, halfH = p.VRange / 2;
+            if (px < p.X - halfW || px >= p.X + halfW || py < p.Y - halfH || py >= p.Y + halfH) continue;
+            return p;
+        }
+        return null;
     }
 
     // Ladder catch for a held Up/Down key, nearest in x wins. The y range

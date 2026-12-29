@@ -171,6 +171,47 @@ public class SceneMathTests
         Assert.IsNull(SceneMath.FindPortal(new List<PortalItem> { portals[0] }, 100, 200));
     }
 
+    // A pt=3 contact portal is never an Up portal: the same point finds it on
+    // entering the rectangle only, not with the Up selector.
+    [TestMethod]
+    public void FindPortal_SkipsContactPortals()
+    {
+        var contact = new PortalItem
+        {
+            Pn = "base",
+            Pt = PortalRules.Contact,
+            X = 100,
+            Y = 200,
+            Tm = 1,
+            Tn = "x",
+            HRange = 200,
+            VRange = 100
+        };
+        Assert.IsNull(SceneMath.FindPortal(new List<PortalItem> { contact }, 100, 200));
+        Assert.AreSame(contact, SceneMath.FindContactPortal(new List<PortalItem> { contact }, 100, 200));
+    }
+
+    // Contact rectangle = half of hRange/vRange (integer division) around the portal,
+    // upper edges open; a dead contact door is skipped and the reverse order lets the
+    // later portal win an overlap.
+    [TestMethod]
+    public void FindContactPortal_HalfRanges_ReverseOrder_DeadSkipped()
+    {
+        var dead = new PortalItem { Pn = "dead", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = PortalRules.NoTarget, HRange = 100, VRange = 100 };
+        var first = new PortalItem { Pn = "first", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 1, Tn = "a", HRange = 200, VRange = 100 };
+        var last = new PortalItem { Pn = "last", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 2, Tn = "b", HRange = 400, VRange = 200 };
+        var all = new List<PortalItem> { first, last, dead };
+        Assert.AreSame(last, SceneMath.FindContactPortal(all, 500, 300));
+        Assert.AreSame(last, SceneMath.FindContactPortal(all, 300, 200));
+        Assert.AreSame(last, SceneMath.FindContactPortal(all, 699, 399));
+        Assert.IsNull(SceneMath.FindContactPortal(all, 700, 300)); // right edge open
+        Assert.IsNull(SceneMath.FindContactPortal(all, 500, 400)); // bottom edge open
+        Assert.AreSame(first, SceneMath.FindContactPortal(new List<PortalItem> { first }, 400, 250));
+        Assert.IsNull(SceneMath.FindContactPortal(new List<PortalItem> { first }, 600, 300));
+        Assert.IsNull(SceneMath.FindContactPortal(new List<PortalItem> { first }, 500, 350));
+        Assert.IsNull(SceneMath.FindContactPortal(new List<PortalItem> { dead }, 500, 300));
+    }
+
     [TestMethod]
     public void FindLadder_CoversFootTopAndAir_PicksNearest()
     {

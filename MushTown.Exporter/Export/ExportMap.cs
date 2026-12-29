@@ -33,11 +33,18 @@ public static partial class Export
     // name, the same one Windows would open.
     private static string PathPart(string name) => name.TrimEnd(' ', '.');
 
-    // The Wheel of Destiny effect is always on: each normal spawn point is
-    // exported as three points on the same platform, 100 px apart. A narrow
-    // platform shortens the gap; the three points move as one group inside
-    // the platform. Bosses keep their one original point.
+    // The Wheel of Destiny effect is always on: a normal spawn point is spread
+    // into three points on the same platform, 100 px apart. A narrow platform
+    // shortens the gap; the three points move as one group inside the platform.
+    // When the platform cannot hold the spread, the original point is kept
+    // alone and logged per point; 450002019 keeps its whole map single.
+    // Bosses keep their one original point.
     private const int SpawnSpreadPx = 100;
+
+    // 450002019 (Skywhale Peak) keeps its 28 WZ points single: its 2 px platform
+    // cannot hold the x3 spread, and the ticket keeps the whole map single-point
+    // instead of tripling the rest (T-20261230002256).
+    private const int SinglePointMap = 450002019;
 
     // Zakum's entry map: its left door is the official way back to the map
     // the player came from. The Zakum Crush sign is an event leftover.
@@ -54,8 +61,8 @@ public static partial class Export
     private const int ZakumChaosMap = 280030000;
 
     // One WZ life entry: a Boss stays one point (no spread), a normal mob
-    // gets the three-point spread. Null when a Boss point is already used, or
-    // when the normal mob cannot be spread.
+    // gets the three-point spread, or its original single point when the
+    // platform cannot hold the spread. Null only when a Boss point is already used.
     public static List<LifeItem>? LifePoints(WzRoot root, List<FootholdItem> footholds, int mobId, int x, int y,
         int reach, HashSet<(int X, int Y)> used)
     {
@@ -70,15 +77,16 @@ public static partial class Export
     // The three spawn points for one normal WZ life entry. The original X/Y is
     // the feet point on the platform; each new point recomputes Y by walking
     // the same platform. The wall check uses the original feet height, not each
-    // target point's height, so it may miss a wall on a slope. Returns null
-    // when the platform cannot hold three different X or no group is free.
-    public static List<LifeItem>? SpreadLife(List<FootholdItem> footholds, int mobId, int x, int y, int reach,
+    // target point's height, so it may miss a wall on a slope. When the platform
+    // cannot hold three different X or no group is free, the original point is
+    // kept alone (never silently dropped; the map logs it, T-20261230002256).
+    public static List<LifeItem> SpreadLife(List<FootholdItem> footholds, int mobId, int x, int y, int reach,
         HashSet<(int X, int Y)> used)
     {
         var (left, right) = SceneMath.PlatformSpan(footholds, x, y, reach);
         int width = right - left;
         int d = Math.Min(SpawnSpreadPx, width / 2);
-        if (d < 1) return null;
+        if (d < 1) return new List<LifeItem> { new() { MobId = mobId, X = x, Cy = y } };
         int lo = left + d, hi = right - d;
         int wanted = Math.Clamp(x, lo, hi);
         int maxDelta = Math.Max(wanted - lo, hi - wanted);
@@ -107,7 +115,7 @@ public static partial class Export
                 if (ok) return points;
             }
         }
-        return null;
+        return new List<LifeItem> { new() { MobId = mobId, X = x, Cy = y } };
     }
 
     // The ground Y at targetX, walking there one pixel at a time from (x,y) with
@@ -182,10 +190,12 @@ public static partial class Export
     // type name (7 looks like 2), image 0 means "default". A portalContinue
     // node holds the loop, else the frames sit directly under the node (the
     // simulator's start/exit states are skipped: the loop always shows).
+    // pt=3 contact portals have no game art in the WZ: they keep their data
+    // (target, hRange/vRange) and export no frames (T-20261230002256).
     private static bool ExportPortalArt(WzRoot root, int mapId, Wz_Node p, PortalItem item, string outDir, HashSet<string> saved)
     {
         int pt = Int(p, "pt");
-        if (pt is 1 or 8 or 11) return true; // hidden/script portal: no art is drawn, the map link still works
+        if (pt is 1 or 3 or 8 or 11) return true; // hidden/contact/script portal: no art is drawn, the map link still works
         string? type = pt switch { 2 => "pv", 7 => "pv", 10 => "ph", _ => null };
         if (type == null)
         {
@@ -553,10 +563,11 @@ public static partial class Export
                     Console.WriteLine($"map {mapId} portal {pn}: target portal '{tn}' is not on this map, portal dropped");
                     continue;
                 }
+                int pt = Int(p, "pt");
                 var item = new PortalItem
                 {
                     Pn = pn,
-                    Pt = Int(p, "pt"),
+                    Pt = pt,
                     X = Int(p, "x"),
                     Y = Int(p, "y"),
                     Tm = tm,
@@ -569,6 +580,14 @@ public static partial class Export
                         || (mapId == PinkBeanData.LobbyMap && pn == "out00")
                         || (mapId == PapulatusData.LobbyMap && pn is "out00" or "out01")
                 };
+                // Contact portal data: the WZ rectangle (hRange/vRange). A pt=3
+                // door without a target (450006420/430/440) stays as before: no
+                // art and no rectangle (T-20261230002256).
+                if (pt == PortalRules.Contact && item.Tm != PortalRules.NoTarget)
+                {
+                    item.HRange = Int(p, "hRange", PortalRules.ContactDefaultRange);
+                    item.VRange = Int(p, "vRange", PortalRules.ContactDefaultRange);
+                }
                 if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0)
                     && !ExportPortalArt(root, mapId, p, item, outDir, saved))
                     return null;
@@ -592,6 +611,8 @@ public static partial class Export
         // point (see LifePoints).
         var lifeNode = scene.Nodes["life"];
         var usedLife = new HashSet<(int X, int Y)>();
+        int spreadGroups = 0;
+        var keptLife = new List<string>();
         if (lifeNode != null)
             foreach (Wz_Node l in lifeNode.Nodes)
             {
@@ -630,20 +651,29 @@ public static partial class Export
                     }
                     int x = Int(l, "x"), cy = Int(l, "cy");
                     int reach = Math.Max(Math.Abs(x - map.Info.VrLeft), Math.Abs(map.Info.VrRight - x)) + 1;
-                    var points = LifePoints(root, map.Footholds, mobId, x, cy, reach, usedLife);
+                    bool boss = IsBossMob(root, mobId);
+                    List<LifeItem>? points;
+                    if (boss) points = LifePoints(root, map.Footholds, mobId, x, cy, reach, usedLife);
+                    else if (mapId == SinglePointMap) points = new List<LifeItem> { new() { MobId = mobId, X = x, Cy = cy } };
+                    else points = SpreadLife(map.Footholds, mobId, x, cy, reach, usedLife);
                     if (points == null)
                     {
-                        if (IsBossMob(root, mobId))
-                            Console.WriteLine($"map {mapId}: duplicate Life point for boss mob {mobId} at ({x},{cy})");
-                        else
-                        {
-                            var (left, right) = SceneMath.PlatformSpan(map.Footholds, x, cy, reach);
-                            Console.WriteLine($"map {mapId}: cannot spread life mob {mobId} at ({x},{cy}) on platform [{left},{right}] ({right - left + 1} px)");
-                        }
+                        Console.WriteLine($"map {mapId}: duplicate Life point for boss mob {mobId} at ({x},{cy})");
                         return null;
                     }
                     map.Life.AddRange(points);
                     foreach (var p in points) usedLife.Add((p.X, p.Cy));
+                    if (!boss)
+                    {
+                        if (points.Count == 3) spreadGroups++;
+                        else
+                        {
+                            var (left, right) = SceneMath.PlatformSpan(map.Footholds, x, cy, reach);
+                            string why = mapId == SinglePointMap ? "single-point map" : "no 3-point group free";
+                            keptLife.Add($"{mobId}@({x},{cy}) [{left},{right}] {right - left + 1}px");
+                            Console.WriteLine($"map {mapId}: life mob {mobId} at ({x},{cy}) kept one point ({why}, platform [{left},{right}], {right - left + 1} px)");
+                        }
+                    }
                 }
                 else if (Str(l, "type") == "n")
                 {
@@ -657,6 +687,8 @@ public static partial class Export
                     map.Npcs.Add(new NpcSpawn { NpcId = npcId, X = Int(l, "x"), Cy = Int(l, "cy"), FacingRight = Int(l, "f") != 0 });
                 }
             }
+        Console.WriteLine($"map {mapId}: life spread x3 {spreadGroups} WZ spawns = {spreadGroups * 3} points, kept one point {keptLife.Count}" +
+            (keptLife.Count > 0 ? $" [{string.Join(", ", keptLife)}]" : ""));
 
         // reactors: Chaos Zakum altar (type 100 item drop), CRA battle maps (type 9 click/hit reactors), and Chaos Papulatus (lobby gate 2208001..003, 2201004 + visual 2208005..011).
         if ((mapId == ZakumChaosMap || PapulatusData.IsPapulatusMap(mapId) || (CraData.IsBattleMap(mapId) && scene.Nodes["reactor"] is { Nodes.Count: > 0 }))

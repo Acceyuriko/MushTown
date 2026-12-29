@@ -304,6 +304,85 @@ public sealed class MoverTests
         Assert.IsNull(m.Travel);
     }
 
+    // A pt=3 portal travels by itself when the feet enter its rectangle.
+    [TestMethod]
+    public void Portal_Contact_WalkIntoRectangle_Travels()
+    {
+        var map = TestMap();
+        var contact = new PortalItem { Pn = "base", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 20000, Tn = "1", HRange = 200, VRange = 100 };
+        map.Portals.Add(contact);
+        var m = Mover(map, 350, 300);
+        m.Input = Input(1);
+        for (int i = 0; i < 120 && m.Travel == null; i++) m.Update(Dt);
+        Assert.AreSame(contact, m.Travel);
+    }
+
+    // Walking past at a height outside the rectangle does not trigger it.
+    [TestMethod]
+    public void Portal_Contact_WalkingOutsideVerticalRange_DoesNotTravel()
+    {
+        var map = TestMap();
+        map.Portals.Add(new PortalItem { Pn = "base", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 20000, Tn = "1", HRange = 200, VRange = 100 });
+        var m = Mover(map, 350, 400);
+        m.Input = Input(1);
+        for (int i = 0; i < 120; i++) m.Update(Dt);
+        Assert.IsNull(m.Travel);
+        Assert.IsTrue(m.X > 500f);
+    }
+
+    // Up never activates a pt=3 portal, even within Up's own range and outside the
+    // contact rectangle: contact and Up doors stay separate.
+    [TestMethod]
+    public void Portal_Contact_UpKeyDoesNotActivate()
+    {
+        var map = TestMap();
+        var contact = new PortalItem { Pn = "base", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 20000, Tn = "1", HRange = 40, VRange = 100 };
+        map.Portals.Add(contact);
+        var m = Mover(map, 475, 300); // Up range (25) but outside the contact rectangle [480,520)
+        var up = Input();
+        up.Up = true;
+        up.UpPressed = true;
+        m.Input = up;
+        m.Update(Dt);
+        Assert.IsNull(m.Travel);
+    }
+
+    // Arriving inside the rectangle (or staying inside after a travel) does not fire
+    // again: only a fresh entry does.
+    [TestMethod]
+    public void Portal_Contact_StayingInside_DoesNotRetrigger()
+    {
+        var map = TestMap();
+        var contact = new PortalItem { Pn = "base", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 20000, Tn = "1", HRange = 200, VRange = 100 };
+        map.Portals.Add(contact);
+        var m = Mover(map, 480, 300);
+        m.Input = Input();
+        m.Update(Dt);
+        Assert.AreSame(contact, m.Travel);
+        m.OnTravel();
+        m.Input = Input();
+        for (int i = 0; i < 120; i++)
+        {
+            m.Update(Dt);
+            Assert.IsNull(m.Travel);
+        }
+    }
+
+    // Arriving inside the rectangle on login or respawn seeds the contact state
+    // (ReseedPortalState): the first step does not travel out.
+    [TestMethod]
+    public void Portal_Contact_SeededInside_DoesNotTravelOnFirstStep()
+    {
+        var map = TestMap();
+        var contact = new PortalItem { Pn = "base", Pt = PortalRules.Contact, X = 500, Y = 300, Tm = 20000, Tn = "1", HRange = 200, VRange = 100 };
+        map.Portals.Add(contact);
+        var m = Mover(map, 480, 300);
+        m.SeedContactPortal(SceneMath.FindContactPortal(map.Portals, m.X, m.Y));
+        m.Input = Input();
+        m.Update(Dt);
+        Assert.IsNull(m.Travel);
+    }
+
     [TestMethod]
     public void Ladder_Up_GrabsAndClimbs()
     {

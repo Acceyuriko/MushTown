@@ -9,8 +9,8 @@ namespace MushTown.Tests;
 // as data + art only. These tests pin the export's two promises: nothing opened
 // (the arcane lists stay disjoint from the open list and off the world map), and
 // every exported file matches the plan CSVs (doors kept/dropped, mob numbers).
-// The maps that could not be exported are pinned in GapMaps: a missing file
-// outside that list fails here (the exporter log lists the reasons one by one).
+// T-20261230002256 fills the 23 maps that were missing; every arcane map file
+// must exist now, and the 22 contact-portal maps carry their pt=3 hRange/vRange.
 [TestClass]
 public sealed class ArcaneRiverExportTests
 {
@@ -29,11 +29,10 @@ public sealed class ArcaneRiverExportTests
     private static bool MapExists(int id) =>
         File.Exists(Path.Combine(Root, "assets", "maps", $"{id}.json"));
 
-    // The 23 plan maps the raw export could not write (T-20261229222811): 22 carry
-    // a pt=3 portal with no art rule (Laqceln dream + Arcana + Moonbridge pairs),
-    // 450002019's only platform is 2px wide for the x3 life spread. Pinned so a
-    // new gap - or one of these quietly landing - turns these tests red.
-    private static readonly int[] GapMaps =
+    // The 23 plan maps filled by T-20261230002256: 22 carry a pt=3 contact portal
+    // (Laqceln dream + Arcana + Moonbridge pairs), 450002019's 2 px platform could
+    // not spread its 8642013 spawn. All 23 must exist and match the plan CSV.
+    private static readonly int[] FilledMaps =
     {
         450002019, 450003500, 450003510, 450003520, 450003530, 450003540, 450003560,
         450005400, 450005410, 450005411, 450005412, 450005420, 450005430, 450005431,
@@ -184,10 +183,9 @@ public sealed class ArcaneRiverExportTests
         var rows = ReadCsv("plans/arcane-river-portals.csv");
         var byMap = rows.GroupBy(r => r["map_id"]).ToDictionary(g => g.Key, g => g.ToList());
         var missing = ListIds("arcane-maps").Where(id => !MapExists(id)).OrderBy(id => id).ToArray();
-        CollectionAssert.AreEqual(GapMaps, missing, "exported arcane maps differ from the pinned gap list");
+        Assert.AreEqual(0, missing.Length, "arcane maps missing: " + string.Join(", ", missing));
         foreach (int mapId in ListIds("arcane-maps"))
         {
-            if (GapMaps.Contains(mapId)) continue;
             var csv = byMap[$"{mapId}"];
             var pnSet = csv.Select(r => r["pn"]).ToHashSet();
             int expected = csv.Count(r =>
@@ -222,8 +220,7 @@ public sealed class ArcaneRiverExportTests
             if (MapExists(id)) maps[id] = LoadMap(id);
         foreach (int mapId in ListIds("arcane-maps"))
         {
-            if (GapMaps.Contains(mapId)) continue;
-            var map = maps[mapId]; // pinned above: every other file must exist
+            var map = maps[mapId]; // every arcane map file must exist
             Assert.IsTrue(maps.ContainsKey(map.Info.ReturnMap), $"map {mapId} return map {map.Info.ReturnMap} has no file");
             foreach (var life in map.Life)
             {
@@ -235,7 +232,7 @@ public sealed class ArcaneRiverExportTests
                 if (p.Tm == PortalRules.NoTarget) continue;
                 if (!maps.TryGetValue(p.Tm, out var target))
                 {
-                    Assert.IsTrue(GapMaps.Contains(p.Tm), $"map {mapId} door {p.Pn} -> {p.Tm}: target file missing outside the gap list");
+                    Assert.Fail($"map {mapId} door {p.Pn} -> {p.Tm}: target file missing");
                     continue;
                 }
                 bool lands = target.Portals.Any(q => q.Pn == p.Tn);
@@ -244,6 +241,117 @@ public sealed class ArcaneRiverExportTests
                     or (450012310, "west00");
                 Assert.IsTrue(lands || known, $"map {mapId} door {p.Pn} -> {p.Tm}/{p.Tn} has no landing portal");
             }
+        }
+    }
+
+    // The 23 filled maps: every surviving portal matches the plan CSV (name, pt,
+    // position, target) and every pt=3 contact door carries the WZ hRange/vRange
+    // (the rectangle the client triggers on entering).
+    [TestMethod]
+    public void FilledMaps_PortalsMatchCsv_ContactDoorsCarryRanges()
+    {
+        var keep = ListIds("maps").Concat(ListIds("arcane-maps")).ToHashSet();
+        var rows = ReadCsv("plans/arcane-river-portals.csv").ToLookup(r => int.Parse(r["map_id"]));
+        var contactRanges = new Dictionary<(int Map, string Pn), (int H, int V)>
+        {
+            [(450003500, "base")] = (1200, 300),
+            [(450003510, "base")] = (1200, 330),
+            [(450003520, "base")] = (1200, 320),
+            [(450003530, "base")] = (1200, 270),
+            [(450003540, "base")] = (1200, 270),
+            [(450003560, "base")] = (1200, 230),
+            [(450005400, "col00")] = (120, 200),
+            [(450005400, "col01")] = (2500, 100),
+            [(450005410, "col00")] = (800, 350),
+            [(450005410, "col01")] = (1100, 350),
+            [(450005410, "col02")] = (1450, 350),
+            [(450005411, "col00")] = (1450, 350),
+            [(450005411, "col01")] = (950, 350),
+            [(450005411, "col02")] = (1450, 350),
+            [(450005412, "col00")] = (1100, 350),
+            [(450005412, "col01")] = (950, 350),
+            [(450005412, "col02")] = (1450, 350),
+            [(450005420, "col01")] = (1500, 350),
+            [(450005420, "col00")] = (1500, 350),
+            [(450005430, "col00")] = (2080, 350),
+            [(450005431, "col00")] = (2650, 350),
+            [(450005432, "col00")] = (1325, 350),
+            [(450005432, "col01")] = (1325, 350),
+            [(450005440, "col00")] = (2550, 350),
+            [(450005500, "col00")] = (1450, 350),
+            [(450005500, "col01")] = (1450, 350),
+            [(450005510, "col00")] = (2600, 350),
+            [(450005520, "col00")] = (3500, 350),
+            [(450005530, "col01")] = (1350, 350),
+            [(450005530, "col00")] = (1350, 350),
+            [(450005550, "col01")] = (1350, 350),
+            [(450005550, "col00")] = (1800, 350),
+            [(450009101, "down00")] = (100, 1500),
+            [(450009101, "up00")] = (100, 1500),
+            [(450009201, "down00")] = (100, 1500),
+            [(450009201, "up00")] = (100, 1500),
+        };
+        foreach (int mapId in FilledMaps)
+        {
+            Assert.IsTrue(MapExists(mapId), $"filled map {mapId} has no file");
+            var map = LoadMap(mapId);
+            var csv = rows[mapId].ToList();
+            var pnSet = csv.Select(r => r["pn"]).ToHashSet();
+            var expected = csv.Where(r =>
+            {
+                int tm = int.Parse(r["tm"]);
+                if (tm != PortalRules.NoTarget && !keep.Contains(tm)) return false;
+                if (tm == mapId && !pnSet.Contains(r["tn"])) return false;
+                return true;
+            }).ToList();
+            Assert.AreEqual(expected.Count, map.Portals.Count, $"map {mapId} portal count");
+            foreach (var row in expected)
+            {
+                var door = map.Portals.Single(p => p.Pn == row["pn"]);
+                int pt = int.Parse(row["pt"]);
+                Assert.AreEqual(pt, door.Pt, $"map {mapId} door {door.Pn} pt");
+                Assert.AreEqual((int.Parse(row["x"]), int.Parse(row["y"]), int.Parse(row["tm"]), row["tn"]),
+                    (door.X, door.Y, door.Tm, door.Tn), $"map {mapId} door {door.Pn}");
+                if (pt != PortalRules.Contact) continue;
+                Assert.IsTrue(contactRanges.TryGetValue((mapId, door.Pn), out var range),
+                    $"map {mapId} door {door.Pn}: no expected hRange/vRange");
+                Assert.AreEqual(range, (door.HRange, door.VRange), $"map {mapId} door {door.Pn} hRange/vRange");
+                Assert.AreEqual(0, door.Frames.Count, $"map {mapId} contact door {door.Pn} must have no art");
+            }
+            Assert.AreEqual(csv.Count(r => int.Parse(r["pt"]) == PortalRules.Contact),
+                map.Portals.Count(p => p.Pt == PortalRules.Contact), $"map {mapId} contact door count");
+        }
+    }
+
+    // 450002019 keeps its 28 WZ spawns single (the 2 px platform cannot hold the x3
+    // spread; the map is decided single-point), including (368,-21).
+    [TestMethod]
+    public void FilledMap019_KeepsIts28SingleLifePoints()
+    {
+        var map = LoadMap(450002019);
+        Assert.AreEqual(28, map.Life.Count);
+        Assert.IsTrue(map.Life.All(l => l.MobId == 8642013));
+        Assert.IsTrue(map.Life.Any(l => l.X == 368 && l.Cy == -21), "the (368,-21) spawn is kept");
+    }
+
+    // The five no-target pt=3 doors of 450006420/430/440 stay data-only: no art and no
+    // contact rectangle added (T-20261230002256).
+    [TestMethod]
+    public void MorasNoTargetContactDoors_StayWithoutArtOrRanges()
+    {
+        foreach (var (id, pn) in new[]
+        {
+            (450006420, "col_1"), (450006420, "col_2"),
+            (450006430, "col_01"), (450006430, "col_00"),
+            (450006440, "col_00")
+        })
+        {
+            var p = LoadMap(id).Portals.Single(q => q.Pn == pn);
+            Assert.AreEqual(PortalRules.Contact, p.Pt, $"map {id} {pn} pt");
+            Assert.AreEqual(PortalRules.NoTarget, p.Tm, $"map {id} {pn} tm");
+            Assert.AreEqual(0, p.Frames.Count, $"map {id} {pn} frames");
+            Assert.AreEqual(0, p.HRange, $"map {id} {pn} hRange");
+            Assert.AreEqual(0, p.VRange, $"map {id} {pn} vRange");
         }
     }
 

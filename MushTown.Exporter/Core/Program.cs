@@ -36,7 +36,10 @@ using MushTown.Exporter;
 //             lists/maps.json), and open maps are never overwritten. Rerun after either list changes.
 //             A full export re-exports the arcane mobs that are in the Mobs table with includeMeta (Export.cs
 //             passes it for ArcaneMobIds), same file shape; the 55 table-outside kinds are written only here.
-//             Exit code: 0 = everything exported; 1 = pinned gaps or failures remain (see the arcane maps/mobs tail lines).
+//             T-20261230002256: all 492 plan maps export; pt=3 contact doors keep their target and hRange/vRange
+//             with no art (the client travels on entering the rectangle), and a normal spawn the 3-point spread
+//             cannot hold keeps its WZ point (450002019 keeps all 28 points single).
+//             Exit code: 0 = everything exported; 1 = failures remain (see the arcane maps/mobs tail lines).
 //   vanishing (or export) - T-20261229222628 refreshes all open Vanishing Journey maps from their individual
 //             sources, including the village, passages 005/007/105/107/100 and the hidden 260/261, and the map panels.
 //             T-20261229222629: the Erda mobs 8641001-8641006 are exported by `export`/`arcane` from their own WZ art.
@@ -241,7 +244,8 @@ using MushTown.Exporter;
 //   export / panel death - the boss room's revive popup (UIWindow2.img/Revive, T-20261220213450): assets/ui/revive_{top,bottom,exist,
 //            banish,ok_n,ok_h,ok_p}.png. Rerun `panel death` (or `export`); the game fails to start without them.
 //   export - map Life now holds three spawn points per normal WZ life, 100 px apart on the same platform
-//            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow fails the export.
+//            (T-20261219161434); a narrow platform shortens the gap and a platform too narrow keeps the
+//            original point and logs it per point; the export does not fail.
 //            the wild boss is removed; map json no longer has InstantRespawn; normal mobs respawn after 2 s, bosses after 5 min.
 //            Rerun `export` after pulling it.
 string cmd = args.Length > 0 ? args[0] : "smoke";
