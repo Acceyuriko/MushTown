@@ -264,6 +264,8 @@ public sealed class BossPreloadCoverageTests
                 CheckMissingFrame(map, "papulatus/heal/hand/hour.png");
                 CheckMissingFrame(map, "papulatus/alarm/num/4.png");
                 CheckMissingFrame(map, "papulatus/gate_1/15.png");
+                foreach (string frame in new[] { "8500021/skill3/21", "8500021/skill4/11", "8500022/skill5/21", "8500022/skill6/11", "8500003/stand/0", "8500004/stand/0" })
+                    CheckMissingFrame(map, $"mob/{frame}.png");
                 var body = TestGame.Get<Dictionary<int, MobData>>(game, "_mobData")[PapulatusData.Phase1Mob];
                 CheckMissingFrame(map, body.Actions[0].Frames[0].Image);
             }

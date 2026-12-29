@@ -56,12 +56,17 @@ public sealed class PapulatusP2Tests
         var p1 = world.Lives.Single(m => m.Uid == fight.Phase1Uid);
         if (withP1Residue)
         {
-            world.ActivatePapulatusLaserPair(fight, 1);
-            fight.AlarmLeftMs = 19_000;
             world.CastPapulatusCracks(fight, p1);
             world.CastPapulatusCurse(fight, p1, new List<(int id, float x, float y)> { (1, -400, PapulatusData.GroundY) }, PapulatusData.CurseSeal);
             world.StartPapulatusRoulette(fight, p1);
+            var star = world.Lives.Single(m => fight.IsRouletteMobUid(m.Uid) && m.X == -671);
+            star.Hp = 1;
+            world.Strike(fight.Map, star.X, star.Y, false, new Random(1), Huge, attacker: 1);
+            Assert.IsTrue(fight.DarkstarDueMs.Any(t => t > 0));
+            Assert.IsTrue(world.DropsOn(fight.Map).Any(d => PapulatusData.IsTimeTravelItem(d.Id)));
             p1.Untouchable = false; // simulate P1 dying while roulette/residue existed
+            world.ActivatePapulatusLaserPair(fight, 1);
+            fight.AlarmLeftMs = 19_000;
         }
         p1.Hp = 1;
         world.Strike(PapulatusData.BattleMap, p1.X, p1.Y, false, new Random(1), Huge, attacker: 1);
@@ -83,6 +88,9 @@ public sealed class PapulatusP2Tests
         Assert.AreEqual(0, fight.CurseMobUids.Count);
         Assert.AreEqual(0, fight.CursePlayerMs.Count);
         Assert.AreEqual(0, fight.RouletteMobUids.Count);
+        Assert.IsTrue(fight.DarkstarDueMs.All(t => t == 0));
+        Assert.AreEqual(0, fight.RouletteCooldownMs);
+        Assert.IsFalse(world.DropsOn(fight.Map).Any(d => PapulatusData.IsTimeTravelItem(d.Id)));
         Assert.IsFalse(fight.SleepRouletteActive);
         Assert.IsFalse(fight.PauseLaserAndAlarm);
     }

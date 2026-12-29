@@ -69,6 +69,7 @@ public sealed class MobPose : Component
     // A hit that is not a DoT tick: the flinch, which does not cut a summon's own attack.
     public void Flinch()
     {
+        if (PapulatusData.IsAlarmPose(_data.MobId, Action)) return;
         if (_spine != null || Action is not ("attack1" or "skill1")) Play("hit1");
     }
 
@@ -82,7 +83,7 @@ public sealed class MobPose : Component
             string? pose = _stillSteps >= 2 && !_data.Flies ? _data.Idle : _stillSteps == 0 ? "move" : null;
             if (pose != null && pose != Action) Play(pose);
         }
-        if (_bound && !RunsOnWhileBound(Action)) return;
+        if (_bound && !RunsOnWhileBound(Action) && !PapulatusData.IsAlarmPose(_data.MobId, Action)) return;
         _boxStale = true;
         if (_spine != null)
         {
@@ -95,8 +96,13 @@ public sealed class MobPose : Component
         {
             _ms -= _frames[_frame].Delay;
             if (++_frame < _frames.Count) continue;
+            if (PapulatusData.IsAlarmCast(_data.MobId, Action))
+            {
+                _frame = PapulatusData.AlarmRepeatFrame;
+                continue;
+            }
             _frame = 0;
-            if (Action is not ("hit1" or "attack1" or "skill1")) continue;
+            if (Action is not ("hit1" or "attack1" or "skill1") && !PapulatusData.IsAlarmPose(_data.MobId, Action)) continue;
             Action = _data.Idle; // once
             _frames = FramesOf(Action);
         }
@@ -107,6 +113,7 @@ public sealed class MobPose : Component
     {
         if (_bound == bound) return;
         _bound = bound;
+        if (PapulatusData.IsAlarmPose(_data.MobId, Action)) return;
         if (_spine == null) Play(bound ? "hit1" : _data.Idle);
         else if (bound && Action is "skill1" or "skill3") Play(_data.Idle);
     }

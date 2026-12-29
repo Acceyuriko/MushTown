@@ -333,6 +333,11 @@ public sealed partial class MobWorld
                 : m.MobId is CygnusData.BossMob or PrincessNoData.BossMob or PinkBeanData.ThroneMob or PinkBeanData.BodyMob or PapulatusData.OrbMob or PapulatusData.Phase1Mob
                     || PinkBeanData.StatueIds.Contains(m.MobId)
                     ? "stand" : "";
+            if (map == PapulatusData.BattleMap && _cpapFights.TryGetValue(map, out var cpap) && (cpap.IsPhase1Uid(m.Uid) || cpap.IsPhase2Uid(m.Uid)))
+            {
+                if (cpap.CastingAlarm) (firstAction, regenMs) = cpap.AlarmPose;
+                else if (cpap.SleepRouletteActive) firstAction = "sleep";
+            }
             if (firstAction == "" && m.MobId == CraData.VonBonBossMob && _vonBonFights.TryGetValue(RoomKey(map), out var vbState))
             {
                 if (vbState.CollapseActive) firstAction = "skillAfter1";
@@ -1663,8 +1668,8 @@ public sealed partial class MobWorld
     // (a death can land outside one: a basic-attack strike) it rides the pending
     // lists the next Tick hands out (the _pendingSpawns pattern). A mob take is not a
     // drop take: it rides MobTakes (T-20261222110325), so a drop sharing the uid survives.
-    private void FightSpawn(Mob m, bool facingRight = false, string firstAction = "") =>
-        (_inTick ? _spawns : _pendingSpawns).Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, facingRight, firstAction));
+    private void FightSpawn(Mob m, bool facingRight = false, string firstAction = "", int elapsedMs = 0) =>
+        (_inTick ? _spawns : _pendingSpawns).Add(new Spawn(m.Uid, m.MobId, m.Map, m.X, m.Y, m.MaxHp, m.Hp, facingRight, firstAction, elapsedMs));
     private void FightTake(Mob m) => (_inTick ? _mobTakes : _pendingMobTakes).Add((m.Uid, m.Map));
 
     private Mob? LiveByUid(int uid) => _lives.FirstOrDefault(m => m.Uid == uid);

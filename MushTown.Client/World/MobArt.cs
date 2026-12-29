@@ -196,7 +196,7 @@ public sealed class MobArt : Component
         if (Bound == bound) return;
         Bound = bound;
         BoundMs = 0;
-        if (Owner.Dead) return;
+        if (Owner.Dead || PapulatusData.IsAlarmPose(Mob, Action)) return;
         if (Spine != null) // freeze and resume the current animation
         {
             if (bound && Action is "skill1" or "skill3") // a bound arm gives up its slam or clap (user 2026-12-23): the warning and the hands go at once, the arm is back at its idle and freezes there
@@ -269,7 +269,7 @@ public sealed class MobArt : Component
         if (Bound)
         {
             BoundMs += dt * 1000f;
-            if (!MobPose.RunsOnWhileBound(Action)) return; // the bound mob stays on hit1 frame 0; only its aura loops on
+            if (!MobPose.RunsOnWhileBound(Action) && !PapulatusData.IsAlarmPose(Mob, Action)) return; // the bound mob stays on hit1 frame 0; only its aura loops on
         }
         if (Spine != null)
         {
@@ -288,7 +288,12 @@ public sealed class MobArt : Component
             Timer -= Frames[Frame].Delay;
             if (++Frame < Frames.Count) continue;
             if (Action == "die1") { Owner.Dead = true; return; }
-            // Only Von Bon floating shield (skillAfter1) / 5s dizzy (skillFail, WZ repeatFrameTime=5000)
+            if (PapulatusData.IsAlarmCast(Mob, Action))
+            {
+                Frame = PapulatusData.AlarmRepeatFrame; // the server ends the cast with skill4/6
+                continue;
+            }
+            // Von Bon floating shield (skillAfter1) / 5s dizzy (skillFail, WZ repeatFrameTime=5000)
             // and Vellum deep breath beam (attack10, WZ repeatFrameTime=4210) loop until server switches back.
             if (!LoopsAction(Mob, Action) && (Action is "hit1" or "transform" or "regen" or "wakeup" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal))) { Action = Idle; Frames = FramesOf(Idle); } // a flinch, transform, regen, wakeup, or one-shot attack returns to idle
             Frame = 0;

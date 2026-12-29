@@ -391,6 +391,35 @@ public partial class MushTownGame
             SnapCamera();
             return true;
         }
+        if (name.Contains("alarm", StringComparison.Ordinal))
+        {
+            bool phase2 = name.Contains("-p2", StringComparison.Ordinal);
+            bool finish = name.Contains("finish", StringComparison.Ordinal);
+            int mob = phase2 ? PapulatusData.Phase2Mob : PapulatusData.Phase1Mob;
+            long hp = phase2 ? PapulatusData.Phase2MaxHp : PapulatusData.Phase1MaxHp;
+            ApplySpawnFull(902, mob, phase2 ? 80 : 0, phase2 ? -30 : PapulatusData.GroundY, hp, hp, false,
+                PapulatusData.AlarmAction(mob, finish), finish ? 600 : 6000);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, mob, phase2 ? 2 : 1, LeftMs: PapulatusData.TimeLimitMs,
+                Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
+            _mover.X = -180;
+            _mover.Y = PapulatusData.GroundY;
+            _cpapRoom = new PapulatusRoomEvent(
+                _mapSession.Id,
+                new short[] { 250, 310, 190, 150, 220, 280 },
+                new[] { -1, -1, -1, -1, -1, -1 },
+                LaserPair: -1,
+                LaserAngle0: 0f, LaserAngle1: 0f,
+                LaserLen0: 0f, LaserLen1: 0f,
+                LaserBlock0: -1, LaserBlock1: -1,
+                AlarmLeftMs: finish ? 0 : 24_000,
+                ExplosionMs: 0);
+            SnapCamera();
+            if (finish) return true;
+            _clientHazards.Add(new ClientHazard { Uid = 6001, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = -360, Y = PapulatusData.GroundY, CurrentY = -60, FallSpeed = 320f, ElapsedMs = 1100 });
+            _clientHazards.Add(new ClientHazard { Uid = 6002, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_61", X = 180, Y = PapulatusData.GroundY, CurrentY = -120, FallSpeed = 320f, ElapsedMs = 950 });
+            _clientHazards.Add(new ClientHazard { Uid = 6003, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = 420, Y = PapulatusData.GroundY, CurrentY = 20, FallSpeed = 320f, ElapsedMs = 1350 });
+            return true;
+        }
         if (name.Contains("-p2", StringComparison.Ordinal))
         {
             ApplySpawnFull(930, PapulatusData.Phase2Mob, 80, -30, PapulatusData.Phase2MaxHp, PapulatusData.Phase2MaxHp * 3 / 4, false, "fly", 0);
@@ -423,9 +452,12 @@ public partial class MushTownGame
         {
             ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp / 5, false, "sleep", 0);
             ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase1Mob, 1, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
-            ApplySpawnFull(920, PapulatusData.LowDarkstarMob, -520, PapulatusData.GroundY, 100_000_000L, 100_000_000L, true, "stand", 0);
-            ApplySpawnFull(921, PapulatusData.LowDarkstarMob, 240, PapulatusData.GroundY, 100_000_000L, 100_000_000L, false, "stand", 0);
-            ApplySpawnFull(922, PapulatusData.HighDarkstarMob, -360, 46, 200_000_000L, 200_000_000L, true, "stand", 0);
+            int darkstarUid = 920;
+            foreach (var (id, x, y) in PapulatusData.DarkstarSpawns)
+            {
+                long hp = LoadMob(id).MaxHp;
+                ApplySpawnFull(darkstarUid++, id, x, y, hp, hp, x < 0, "stand", 0);
+            }
             bool outset = name.Contains("open", StringComparison.Ordinal);
             bool sealedSector = name.Contains("sealed", StringComparison.Ordinal);
             bool right = name.Contains("right", StringComparison.Ordinal);
@@ -482,24 +514,6 @@ public partial class MushTownGame
                 ApplyPapulatusRoom(_cpapRoom.Value with { LaserPair = -1 });
                 _cpapLaserAt = -200;
             }
-        }
-        else if (name.Contains("alarm", StringComparison.Ordinal))
-        {
-            _mover.X = -180;
-            _mover.Y = PapulatusData.GroundY;
-            _cpapRoom = new PapulatusRoomEvent(
-                _mapSession.Id,
-                new short[] { 250, 310, 190, 150, 220, 280 },
-                new[] { -1, -1, -1, -1, -1, -1 },
-                LaserPair: -1,
-                LaserAngle0: 0f, LaserAngle1: 0f,
-                LaserLen0: 0f, LaserLen1: 0f,
-                LaserBlock0: -1, LaserBlock1: -1,
-                AlarmLeftMs: 24_000,
-                ExplosionMs: 0);
-            _clientHazards.Add(new ClientHazard { Uid = 6001, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = -360, Y = PapulatusData.GroundY, CurrentY = -60, FallSpeed = 320f, ElapsedMs = 1100 });
-            _clientHazards.Add(new ClientHazard { Uid = 6002, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_61", X = 180, Y = PapulatusData.GroundY, CurrentY = -120, FallSpeed = 320f, ElapsedMs = 950 });
-            _clientHazards.Add(new ClientHazard { Uid = 6003, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = 420, Y = PapulatusData.GroundY, CurrentY = 20, FallSpeed = 320f, ElapsedMs = 1350 });
         }
         else if (name.StartsWith("cpap3-timers", StringComparison.Ordinal))
         {

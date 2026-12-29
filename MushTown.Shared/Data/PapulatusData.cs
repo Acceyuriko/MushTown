@@ -125,6 +125,15 @@ public static class PapulatusData
     // Alarm (220080300 info/alarm: 120s cycle, 30s duration; 241/6: subTime=1000, fixDamR=10, consumeItemCoolTime=6)
     public const int AlarmIntervalMs = 120_000;
     public const int AlarmDurationMs = 30_000;
+    public const int AlarmRepeatFrame = 21;
+    public const int AlarmFinishMs = 2_160; // skill4 / skill6, 12 frames x 180 ms
+    public static string AlarmAction(int mob, bool finishing) =>
+        mob == Phase1Mob ? (finishing ? "skill4" : "skill3") : (finishing ? "skill6" : "skill5");
+    public static bool IsAlarmCast(int mob, string action) =>
+        mob is Phase1Mob or Phase2Mob && action == AlarmAction(mob, false);
+    public static bool IsAlarmPose(int mob, string action) =>
+        mob is Phase1Mob or Phase2Mob && (action == AlarmAction(mob, false) || action == AlarmAction(mob, true));
+
     public const int AlarmTickMs = 1_000;
     public const int AlarmDamagePct = 10;
     public const int AlarmPotionCoolTimeSec = 6;
@@ -271,6 +280,7 @@ public static class PapulatusData
     // --- CPAP-4 P1 Sleep / Heal Roulette (8500021 S2 241/7, config.json heal_Mission) ---
     public const int RouletteTriggerHpPct = 20;
     public const int RouletteDurationMs = 60_000;
+    public const int RouletteCooldownMs = 120_000; // 241/7 interval, from cast start
     public const int RouletteSectorCount = 6;
     public const int RouletteTotalMinutes = 720;     // 12-hour clockface
     public const int RouletteMinutesPerSector = 120; // 2 hours per sector (60 deg)
@@ -320,14 +330,20 @@ public static class PapulatusData
     public static bool IsNearTimeGate(float x, float y) =>
         Math.Abs(x - TimeGateX) <= TimeGateInteractHalfW && Math.Abs(y - TimeGateY) <= TimeGateInteractHalfH;
 
-    // [未核实] Exact darkstar spawn count/positions and drop table split (low -> 10m/30m/50m, high -> 2h/4h/9h).
+    // 220080300/life: six low and five high darkstars. The drop split is still unverified.
     public static readonly (int MobId, int X, int Y)[] DarkstarSpawns =
     {
-        (LowDarkstarMob, -520, GroundY),
-        (LowDarkstarMob, 240, GroundY),
-        (LowDarkstarMob, 740, GroundY),
-        (HighDarkstarMob, -360, 46),
-        (HighDarkstarMob, 520, 46),
+        (LowDarkstarMob, -377, GroundY),
+        (LowDarkstarMob, -671, GroundY),
+        (LowDarkstarMob, 226, GroundY),
+        (LowDarkstarMob, 735, GroundY),
+        (LowDarkstarMob, 995, 22),
+        (LowDarkstarMob, 507, 26),
+        (HighDarkstarMob, -1, GroundY),
+        (HighDarkstarMob, 474, GroundY),
+        (HighDarkstarMob, -446, -11),
+        (HighDarkstarMob, -184, GroundY),
+        (HighDarkstarMob, 836, GroundY),
     };
 
     public const float PlayerBodyCenterOffsetY = -30f;

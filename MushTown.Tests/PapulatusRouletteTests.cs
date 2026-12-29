@@ -6,6 +6,15 @@ namespace MushTown.Tests;
 [TestClass]
 public sealed class PapulatusRouletteTests
 {
+    private static readonly Build Huge = new Build(Str: 1_000_000, Dex: 1_000_000, WeaponAtk: 1_000_000, DmgPct: 1000, CritPct: 100, BossPct: 1000, FinalDamagePct: 1000, IedPct: 100, Level: 250, Job: StatTables.FirePoisonMage);
+
+    private static (MobWorld world, PapulatusFight fight, Mob boss) StartExportedP1()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root.FullName, "MushTown.sln"))) root = root.Parent!;
+        return StartP1(Path.Combine(root.FullName, "assets"));
+    }
+
     private static TempAssets CreatePapulatusAssets()
     {
         var assets = new TempAssets();
@@ -38,9 +47,11 @@ public sealed class PapulatusRouletteTests
         return assets;
     }
 
-    private static (MobWorld world, PapulatusFight fight, Mob boss) StartP1(TempAssets assets)
+    private static (MobWorld world, PapulatusFight fight, Mob boss) StartP1(TempAssets assets) => StartP1(assets.Dir);
+
+    private static (MobWorld world, PapulatusFight fight, Mob boss) StartP1(string dir)
     {
-        var world = new MobWorld(assets.Dir);
+        var world = new MobWorld(dir);
         world.EnterMap(PapulatusData.BattleMap);
         world.JoinRoom(PapulatusData.BattleMap, 1);
         Assert.IsTrue(world.TryAltarSacrifice(PapulatusData.BattleMap, 300, 0, "etc", PapulatusData.CrackedPieceItemId, 1));
@@ -64,7 +75,7 @@ public sealed class PapulatusRouletteTests
         world.Tick(100, new List<(int, int, float, float)> { (1, PapulatusData.BattleMap, -500, PapulatusData.GroundY) });
 
         Assert.IsTrue(fight.SleepRouletteActive);
-        Assert.IsTrue(fight.RouletteUsed);
+        Assert.AreEqual(120_000, fight.RouletteCooldownMs);
         Assert.IsTrue(fight.PauseLaserAndAlarm);
         Assert.IsTrue(boss.Untouchable, "boss must be invincible while sleeping");
         Assert.AreEqual(PapulatusData.RouletteDurationMs, fight.RouletteLeftMs);
@@ -143,22 +154,204 @@ public sealed class PapulatusRouletteTests
         }
 
         // Kill one low and one high darkstar -> drop 2437659..2437661 and 2437662..2437664.
-        var huge = new Build(Str: 1_000_000, Dex: 1_000_000, WeaponAtk: 1_000_000, DmgPct: 1000, CritPct: 100, BossPct: 1000, FinalDamagePct: 1000, IedPct: 100, Level: 250, Job: StatTables.FirePoisonMage);
         int lowUid = fight.RouletteMobUids.First(u => world.Lives.FirstOrDefault(m => m.Uid == u)?.MobId == PapulatusData.LowDarkstarMob);
         var low = world.Lives.Single(m => m.Uid == lowUid);
         low.Hp = 1;
-        world.Strike(PapulatusData.BattleMap, low.X, low.Y, false, new Random(1), huge, attacker: 1);
+        world.Strike(PapulatusData.BattleMap, low.X, low.Y, false, new Random(1), Huge, attacker: 1);
         Assert.IsTrue(world.DropsOn(PapulatusData.BattleMap).Any(d => d.Id is >= 2437659 and <= 2437661));
 
         int highUid = fight.RouletteMobUids.First(u => world.Lives.FirstOrDefault(m => m.Uid == u)?.MobId == PapulatusData.HighDarkstarMob);
         var high = world.Lives.Single(m => m.Uid == highUid);
         high.Hp = 1;
-        world.Strike(PapulatusData.BattleMap, high.X, high.Y, false, new Random(1), huge, attacker: 1);
+        world.Strike(PapulatusData.BattleMap, high.X, high.Y, false, new Random(1), Huge, attacker: 1);
         Assert.IsTrue(world.DropsOn(PapulatusData.BattleMap).Any(d => d.Id is >= 2437662 and <= 2437664));
     }
 
+    [DataTestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Alarm_HoldsPositionTakesHitsAndFinishesBeforeChasing(bool phase2)
+    {
+        var (world, fight, boss) = StartExportedP1();
+        const int map = PapulatusData.BattleMap;
+        MobWorld.TickEvents Step(int ms) => world.Tick(ms, [(1, map, -600, 179)]);
+        if (phase2)
+        {
+            boss.Hp = 1;
+            world.Strike(map, boss.Aim.X, boss.Aim.Y, false, new Random(1), Huge, attacker: 1);
+            boss = world.FindMob(fight.Phase2Uid)!;
+        }
+        fight.AlarmCooldownMs = 1;
+        fight.P1ActionCdMs = fight.P2ActionCdMs = 0;
+        var start = (boss.X, boss.Y);
+        string cast = phase2 ? "skill5" : "skill3", finish = phase2 ? "skill6" : "skill4";
+        world.Events.Take<MobActionEvent>();
+        Step(1);
+        Assert.AreEqual(cast, world.Events.Take<MobActionEvent>().Single().Action);
+        Step(6000);
+        var snap = world.MobsOn(map).Single(m => m.Uid == boss.Uid);
+        Assert.AreEqual(cast, snap.FirstAction);
+        Assert.AreEqual(6000, snap.RegenElapsedMs);
+        Assert.IsTrue(world.Strike(map, boss.Aim.X, boss.Aim.Y, false, new Random(1), Progression.Beginner, attacker: 1).Any(h => h.Uid == boss.Uid));
+        Assert.AreEqual(cast, boss.Pose!.Action);
+        Step(23999);
+        Assert.AreEqual(start, (boss.X, boss.Y));
+        Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count);
+        Step(1);
+        Assert.AreEqual(finish, world.Events.Take<MobActionEvent>().Single().Action);
+        Assert.AreEqual(120000, fight.AlarmCooldownMs);
+        Step(2159);
+        Assert.AreEqual(start, (boss.X, boss.Y));
+        Assert.AreEqual(finish, boss.Pose.Action);
+        fight.P1ActionCdMs = fight.P2ActionCdMs = 100;
+        Step(1);
+        Assert.IsFalse(fight.CastingAlarm);
+        Assert.AreNotEqual(start, (boss.X, boss.Y));
+        Assert.AreEqual(120000 - 2160, fight.AlarmCooldownMs);
+        Step(100);
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(e => e.Uid == boss.Uid));
+    }
+
+    [DataTestMethod]
+    [DataRow(false, "skill5")]
+    [DataRow(true, "skill6")]
+    public void Alarm_PhaseChangeOnCastBoundarySpawnsCorrectAction(bool ending, string expected)
+    {
+        var (world, fight, boss) = StartExportedP1();
+        const int map = PapulatusData.BattleMap;
+        fight.AlarmCooldownMs = 1;
+        if (ending)
+        {
+            world.Tick(1, [(1, map, -500, 179)]);
+            world.Tick(29900, [(1, map, -500, 179)]);
+        }
+        boss.Hp = 1;
+        world.Strike(map, boss.Aim.X, boss.Aim.Y, false, new Random(1), Huge, attacker: 1);
+        var spawn = world.Tick(100, [(1, map, -500, 179)]).Spawns.Single(m => m.Uid == fight.Phase2Uid);
+        Assert.AreEqual(expected, spawn.FirstAction);
+        Assert.AreEqual(0, spawn.RegenElapsedMs);
+    }
+
     [TestMethod]
-    public void Timeout_HealsOnlyMaxUnsealedSector_ResumesMechanisms_AndDoesNotRetrigger()
+    public void Alarm_PhaseChangeKeepsElapsedTime_SleepCancelsImmediately()
+    {
+        var (world, fight, boss) = StartExportedP1();
+        const int map = PapulatusData.BattleMap;
+        fight.AlarmCooldownMs = 1;
+        world.Tick(1, [(1, map, -500, 179)]);
+        world.Tick(5000, [(1, map, -500, 179)]);
+        boss.Hp = 1;
+        world.Strike(map, boss.Aim.X, boss.Aim.Y, false, new Random(1), Huge, attacker: 1);
+        var spawn = world.Tick(100, [(1, map, -500, 179)]).Spawns.Single(m => m.Uid == fight.Phase2Uid);
+        Assert.AreEqual("skill5", spawn.FirstAction);
+        Assert.AreEqual(5000, spawn.RegenElapsedMs);
+        Assert.AreEqual(24900, fight.AlarmLeftMs);
+        world.EndPapulatusFight(fight, true);
+        Assert.IsFalse(fight.CastingAlarm);
+        Assert.AreEqual(0, fight.ClockworkHazardUids.Count);
+
+        (world, fight, boss) = StartExportedP1();
+        fight.AlarmCooldownMs = 1;
+        world.Tick(1, [(1, map, -500, 179)]);
+        world.Tick(5000, [(1, map, -500, 179)]);
+        Assert.IsTrue(fight.ClockworkHazardUids.Count > 0);
+        world.Events.Take<MobActionEvent>();
+        boss.Hp = boss.MaxHp / 5;
+        world.Tick(1, [(1, map, -500, 179)]);
+        Assert.IsTrue(fight.SleepRouletteActive);
+        Assert.IsFalse(fight.CastingAlarm);
+        Assert.AreEqual(0, fight.ClockworkHazardUids.Count);
+        Assert.AreEqual("sleep", world.Events.Take<MobActionEvent>().Single().Action);
+    }
+
+    [TestMethod]
+    public void Cooldown_FromCast_ReopensThreeTimesAtLowHp_ThenWaitsForHealthAndBind()
+    {
+        using var assets = CreatePapulatusAssets();
+        var (world, fight, boss) = StartP1(assets);
+        const int map = PapulatusData.BattleMap;
+        void Step(int ms) => world.Tick(ms, [(1, map, -600, 179)]);
+        boss.Hp = boss.MaxHp / 5;
+        Step(1);
+        for (int cast = 1; cast <= 3; cast++)
+        {
+            Assert.IsTrue(fight.SleepRouletteActive, $"cast {cast}");
+            Assert.AreEqual(120000, fight.RouletteCooldownMs);
+            Assert.AreEqual(11, fight.RouletteMobUids.Count);
+            if (cast < 3) Array.Clear(fight.RoulettePcts);
+            Step(60000);
+            Assert.IsFalse(fight.SleepRouletteActive);
+            Assert.AreEqual(60000, fight.RouletteCooldownMs);
+            Assert.AreEqual(0, fight.RouletteMobUids.Count);
+            Step(59999);
+            Assert.IsFalse(fight.SleepRouletteActive);
+            Assert.AreEqual(1, fight.RouletteCooldownMs);
+            Step(1);
+        }
+        Assert.AreEqual(boss.MaxHp, boss.Hp);
+        Assert.IsFalse(fight.SleepRouletteActive);
+        boss.Hp = boss.MaxHp / 5;
+        boss.Statuses.Add(MobStatusKind.Bind, 1, 500);
+        Step(499);
+        Assert.IsFalse(fight.SleepRouletteActive);
+        Step(1);
+        Assert.IsTrue(fight.SleepRouletteActive);
+    }
+
+    [TestMethod]
+    public void Darkstars_RefillOnlyVacantSlotsAtTwoSeconds_AndClearOnWakeAndLeave()
+    {
+        var (world, fight, boss) = StartExportedP1();
+        const int map = PapulatusData.BattleMap;
+        MobWorld.TickEvents Step(int ms) => world.Tick(ms, [(1, map, -500, 179)]);
+        boss.Hp = boss.MaxHp / 5;
+        Step(100);
+        void Kill(int x)
+        {
+            var mob = world.Lives.Single(m => fight.IsRouletteMobUid(m.Uid) && m.X == x);
+            Assert.IsTrue(mob.Boss);
+            mob.Hp = 1;
+            world.Strike(map, mob.X, mob.Y, false, new Random(1), Huge, attacker: 1);
+            Assert.IsNull(world.FindMob(mob.Uid));
+            Assert.IsFalse(fight.IsRouletteMobUid(mob.Uid));
+        }
+        for (int cycle = 1; cycle <= 2; cycle++)
+        {
+            Kill(-671);
+            Step(500);
+            Kill(-446);
+            Assert.AreEqual(9, fight.RouletteMobUids.Count);
+            Assert.AreEqual(0, Step(1499).Spawns.Count);
+            Assert.AreEqual((-671f, 179f), Step(1).Spawns.Select(m => (m.X, m.Y)).Single());
+            Assert.AreEqual(10, fight.RouletteMobUids.Count);
+            Assert.AreEqual((-446f, -11f), Step(500).Spawns.Select(m => (m.X, m.Y)).Single());
+            var live = world.Lives.Where(m => fight.IsRouletteMobUid(m.Uid)).ToArray();
+            Assert.AreEqual(6, live.Count(m => m.MobId == PapulatusData.LowDarkstarMob));
+            Assert.AreEqual(5, live.Count(m => m.MobId == PapulatusData.HighDarkstarMob));
+            CollectionAssert.AreEquivalent(PapulatusData.DarkstarSpawns, live.Select(m => (m.MobId, (int)m.X, (int)m.Y)).ToArray());
+            Assert.AreEqual(cycle, world.DropsOn(map).Count(d => d.Id is >= 2437659 and <= 2437661));
+            Assert.AreEqual(cycle, world.DropsOn(map).Count(d => d.Id is >= 2437662 and <= 2437664));
+        }
+        Kill(-671);
+        fight.RouletteLeftMs = 1;
+        Array.Clear(fight.RoulettePcts);
+        Assert.AreEqual(5, Step(1).Takes.Count);
+        Assert.AreEqual(0, world.DropsOn(map).Count);
+        Assert.AreEqual(0, fight.RouletteMobUids.Count);
+        Assert.IsTrue(fight.DarkstarDueMs.All(t => t == 0));
+        Step(fight.RouletteCooldownMs);
+        Kill(-671);
+        world.Tick(1, []);
+        Assert.IsNull(world.PapulatusFightOf(map));
+        Assert.AreEqual(0, world.DropsOn(map).Count);
+        Assert.AreEqual(0, fight.RouletteMobUids.Count);
+        Assert.IsTrue(fight.DarkstarDueMs.All(t => t == 0));
+        Assert.AreEqual(0, fight.RouletteCooldownMs);
+        Assert.AreEqual(0, world.Tick(300000, []).Spawns.Count);
+    }
+
+    [TestMethod]
+    public void Timeout_HealsOnlyMaxUnsealedSector_ResumesMechanisms_AndWaitsForCooldown()
     {
         using var assets = CreatePapulatusAssets();
         var (world, fight, boss) = StartP1(assets);
@@ -176,7 +369,7 @@ public sealed class PapulatusRouletteTests
         Assert.AreEqual(0, fight.RouletteMobUids.Count);
         Assert.AreEqual(hpBefore + boss.MaxHp * 10 / 100, boss.Hp, "timeout must heal ONLY the max unsealed sector (10%)");
 
-        // Must not re-trigger when HP stays <= 20%.
+        // Still on cooldown even though HP stays <= 20%.
         world.Tick(500, new List<(int, int, float, float)> { (1, PapulatusData.BattleMap, -500, PapulatusData.GroundY) });
         Assert.IsFalse(fight.SleepRouletteActive);
     }

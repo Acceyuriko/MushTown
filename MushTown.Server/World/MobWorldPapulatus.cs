@@ -97,14 +97,11 @@ public sealed partial class MobWorld
 
         if (f.PauseLaserAndAlarm)
         {
-            if (f.ActiveLaserPair >= 0 || f.AlarmLeftMs > 0)
+            if (f.ActiveLaserPair >= 0 || f.CastingAlarm || f.ClockworkHazardUids.Count > 0)
             {
-                f.ActiveLaserPair = -1;
-                f.LaserTimeLeftMs = 0;
-                f.LaserBlock0 = f.LaserBlock1 = -1;
-                f.AlarmLeftMs = 0;
-                f.AlarmTickAccMs = 0;
-                ClearPapulatusClockwork(f);
+                if (f.CastingAlarm && !f.SleepRouletteActive)
+                    PlayPapulatusAlarm(f, f.Phase2Uid != 0 ? "fly" : "stand");
+                PausePapulatusMechanisms(f);
                 dirty = true;
             }
         }
@@ -276,11 +273,31 @@ public sealed partial class MobWorld
         return dirty;
     }
 
+    private void PausePapulatusMechanisms(PapulatusFight f)
+    {
+        f.ActiveLaserPair = -1;
+        f.LaserTimeLeftMs = 0;
+        f.LaserBlock0 = f.LaserBlock1 = -1;
+        f.AlarmLeftMs = f.AlarmFinishLeftMs = f.AlarmTickAccMs = 0;
+        ClearPapulatusClockwork(f);
+    }
+
+    private void PlayPapulatusAlarm(PapulatusFight f, string action)
+    {
+        var boss = LiveByUid(f.Phase2Uid != 0 ? f.Phase2Uid : f.Phase1Uid)!;
+        boss.Pose?.Play(action);
+        // A phase change and alarm boundary can share a tick. Actions are delivered before spawns.
+        int spawn = _spawns.FindIndex(s => s.Uid == boss.Uid);
+        if (spawn >= 0) _spawns[spawn] = _spawns[spawn] with { FirstAction = action, RegenElapsedMs = 0 };
+        Events.Raise(new MobActionEvent(boss.Uid, action, (sbyte)(boss.FacingRight ? 1 : -1)));
+    }
+
     private bool TickPapulatusAlarm(PapulatusFight f, int ms, List<(int id, float x, float y)> here)
     {
         bool dirty = false;
         if (f.AlarmLeftMs <= 0)
         {
+            f.AlarmFinishLeftMs = Math.Max(0, f.AlarmFinishLeftMs - ms);
             f.AlarmCooldownMs -= ms;
             if (f.AlarmCooldownMs <= 0)
             {
@@ -288,6 +305,8 @@ public sealed partial class MobWorld
                 f.AlarmCooldownMs = PapulatusData.AlarmIntervalMs;
                 f.AlarmTickAccMs = 0;
                 f.ClockworkSpawnCdMs = 0;
+                f.P1AnimLockMs = f.P2AnimLockMs = 0;
+                PlayPapulatusAlarm(f, f.AlarmPose.Action);
                 dirty = true;
             }
             return dirty;
@@ -323,6 +342,8 @@ public sealed partial class MobWorld
         if (f.AlarmLeftMs == 0)
         {
             f.AlarmTickAccMs = 0;
+            f.AlarmFinishLeftMs = PapulatusData.AlarmFinishMs;
+            PlayPapulatusAlarm(f, f.AlarmPose.Action);
             dirty = true;
         }
         return dirty;
@@ -341,6 +362,8 @@ public sealed partial class MobWorld
     private bool TickPapulatusP1(PapulatusFight f, Mob boss, int ms, List<(int id, float x, float y)> here, List<Move> moves)
     {
         bool dirty = false;
+
+        f.RouletteCooldownMs = Math.Max(0, f.RouletteCooldownMs - ms);
 
         // Bind check at top: cancel A1 blue clocks (clearAreaWarningOnBind=1), A2 pending smash, and remove 8500014 cracks (bindRemoveMob).
         if (boss.Statuses.Has(MobStatusKind.Bind))
@@ -373,7 +396,7 @@ public sealed partial class MobWorld
             return dirty;
         }
 
-        if (!f.RouletteUsed && boss.Hp > 0 && boss.Hp * 100L <= boss.MaxHp * PapulatusData.RouletteTriggerHpPct)
+        if (f.RouletteCooldownMs == 0 && boss.Hp > 0 && boss.Hp * 100L <= boss.MaxHp * PapulatusData.RouletteTriggerHpPct)
         {
             StartPapulatusRoulette(f, boss);
             return true;
@@ -385,6 +408,7 @@ public sealed partial class MobWorld
         f.P1S1CdMs = Math.Max(0, f.P1S1CdMs - ms);
         f.P1ActionCdMs = Math.Max(0, f.P1ActionCdMs - ms);
 
+        if (f.CastingAlarm) return dirty;
         if (f.P1AnimLockMs > 0)
         {
             f.P1AnimLockMs = Math.Max(0, f.P1AnimLockMs - ms);
@@ -656,9 +680,11 @@ public sealed partial class MobWorld
 
     public void StartPapulatusRoulette(PapulatusFight f, Mob boss)
     {
-        if (f.SleepRouletteActive || f.Cleared || f.Failed) return;
-        f.RouletteUsed = true;
+        if (f.SleepRouletteActive || f.RouletteCooldownMs > 0 || f.Cleared || f.Failed) return;
+        f.RouletteCooldownMs = PapulatusData.RouletteCooldownMs;
         f.EnterSleepRoulette();
+        PausePapulatusMechanisms(f);
+        boss.Pose?.Play("stand");
         ClearPapulatusP1WarningsAndCracks(f);
         f.P1AnimLockMs = 0;
 
@@ -682,16 +708,8 @@ public sealed partial class MobWorld
         f.RouletteMinutes = (short)(f.Rng.Next(PapulatusData.RouletteSectorCount) * PapulatusData.RouletteMinutesPerSector);
         f.RouletteLeftMs = PapulatusData.RouletteDurationMs;
 
-        ClearPapulatusRouletteMobs(f);
-        foreach (var (mobId, x, y) in PapulatusData.DarkstarSpawns)
-        {
-            var st = _assets.Mob(mobId);
-            var ds = Plant(_uids.NextMob(), mobId, f.Map, x, y, st);
-            ds.FacingRight = x < 0;
-            AddMob(ds);
-            FightSpawn(ds, facingRight: ds.FacingRight, firstAction: "stand");
-            f.RouletteMobUids.Add(ds.Uid);
-        }
+        for (int slot = 0; slot < PapulatusData.DarkstarSpawns.Length; slot++)
+            SpawnPapulatusDarkstar(f, slot);
         Events.Raise(f.ToRoomEvent());
     }
 
@@ -720,7 +738,24 @@ public sealed partial class MobWorld
             EndPapulatusRoulette(f, boss);
             return true;
         }
+        for (int slot = 0; slot < f.DarkstarDueMs.Length; slot++)
+        {
+            if (f.DarkstarDueMs[slot] == 0 || f.DarkstarDueMs[slot] > _world.Clock.NowMs) continue;
+            f.DarkstarDueMs[slot] = 0;
+            SpawnPapulatusDarkstar(f, slot);
+        }
         return true;
+    }
+
+    private void SpawnPapulatusDarkstar(PapulatusFight f, int slot)
+    {
+        var (mobId, x, y) = PapulatusData.DarkstarSpawns[slot];
+        var ds = Plant(_uids.NextMob(), mobId, f.Map, x, y, _assets.Mob(mobId));
+        ds.Rooted = true;
+        ds.FacingRight = x < 0;
+        AddMob(ds);
+        f.DarkstarSlots.Add(ds.Uid, slot);
+        FightSpawn(ds, facingRight: ds.FacingRight, firstAction: "stand");
     }
 
     private void EndPapulatusRoulette(PapulatusFight f, Mob boss)
@@ -739,26 +774,38 @@ public sealed partial class MobWorld
         }
 
         boss.Untouchable = false;
-        f.SleepRouletteActive = false;
-        f.PauseLaserAndAlarm = false;
-        f.RouletteLeftMs = 0;
-        f.RouletteSealedMask = 0;
-        ClearPapulatusRouletteMobs(f);
+        ClearPapulatusRoulette(f);
         Events.Raise(new MobActionEvent(boss.Uid, "wakeup", (sbyte)(boss.FacingRight ? 1 : -1)));
         f.P1AnimLockMs = PapulatusData.P1AnimLockMs("wakeup");
         Events.Raise(f.ToRoomEvent());
     }
 
-    private void ClearPapulatusRouletteMobs(PapulatusFight f)
+    private void ClearPapulatusRoulette(PapulatusFight f, bool leavingPhase = false)
     {
+        f.SleepRouletteActive = false;
+        f.PauseLaserAndAlarm = false;
+        f.RouletteLeftMs = 0;
+        f.RouletteMinutes = 0;
+        f.RouletteSealedMask = 0;
+        Array.Clear(f.RoulettePcts);
+        if (leavingPhase) f.RouletteCooldownMs = 0;
         foreach (int uid in f.RouletteMobUids)
             if (LiveByUid(uid) is { } mob) RemoveFightMob(mob);
-        f.RouletteMobUids.Clear();
+        f.DarkstarSlots.Clear();
+        Array.Clear(f.DarkstarDueMs);
+        foreach (var d in _drops.Live<GroundDrop>().Where(d => d.Map == f.Map &&
+            (PapulatusData.IsTimeTravelItem(d.Id) || leavingPhase && PapulatusData.IsInstantTimeItem(d.Id))).ToList())
+        {
+            _drops.Remove(d);
+            (_inTick ? _takes : _pendingTakes).Add((d.Uid, d.Map));
+        }
     }
 
     private void OnPapulatusRouletteMobDied(PapulatusFight f, Mob m, int attacker)
     {
-        f.RouletteMobUids.Remove(m.Uid);
+        // The fight owns these boss-flagged summons. Never put them in the five-minute grave queue.
+        f.DarkstarSlots.Remove(m.Uid, out int slot);
+        f.DarkstarDueMs[slot] = _world.Clock.NowMs + RespawnMs;
         int itemId = m.MobId == PapulatusData.LowDarkstarMob
             ? 2437659 + f.Rng.Next(3)
             : 2437662 + f.Rng.Next(3);
@@ -806,11 +853,7 @@ public sealed partial class MobWorld
         // Room mechanisms (cranes, lasers, and remaining alarm timer) explicitly persist across P1 -> P2!
         ClearPapulatusP1WarningsAndCracks(f);
         ClearPapulatusCurseMobs(f);
-        ClearPapulatusRouletteMobs(f);
-        f.SleepRouletteActive = false;
-        f.PauseLaserAndAlarm = false;
-        f.RouletteLeftMs = 0;
-        f.RouletteSealedMask = 0;
+        ClearPapulatusRoulette(f, leavingPhase: true);
         f.CursePlayerMs.Clear();
         f.BossCurseMs = 0;
         f.CurseKind = PapulatusData.CurseNone;
@@ -824,7 +867,10 @@ public sealed partial class MobWorld
         p2.FacingRight = m.FacingRight;
         f.Phase2Uid = p2.Uid;
         AddMob(p2);
-        FightSpawn(p2, facingRight: p2.FacingRight, firstAction: "fly");
+        var (action, elapsed) = f.CastingAlarm ? f.AlarmPose : ("fly", 0);
+        p2.Pose?.Play(action);
+        if (elapsed > 0) p2.Pose?.Step(elapsed, false, false);
+        FightSpawn(p2, p2.FacingRight, action, elapsed);
         Events.Raise(new BossStateEvent(f.Map, PapulatusData.Phase2Mob, 2, BossFlags: f.BossFlags));
     }
 
@@ -856,7 +902,7 @@ public sealed partial class MobWorld
                 {
                     f.BombResult = PapulatusData.BombResultFail;
                     f.BombResultFxMs = PapulatusData.BombResultShowMs;
-                    Events.Raise(new MobActionEvent(boss.Uid, "skill3", (sbyte)(boss.FacingRight ? 1 : -1)));
+                    if (!f.CastingAlarm) Events.Raise(new MobActionEvent(boss.Uid, "skill3", (sbyte)(boss.FacingRight ? 1 : -1)));
                     foreach (var p in here)
                     {
                         foreach (var c in f.Cranes)
@@ -885,6 +931,7 @@ public sealed partial class MobWorld
         f.P2S4CdMs = Math.Max(0, f.P2S4CdMs - ms);
         f.P2ActionCdMs = Math.Max(0, f.P2ActionCdMs - ms);
 
+        if (f.CastingAlarm) return dirty;
         if (f.P2AnimLockMs > 0)
         {
             f.P2AnimLockMs = Math.Max(0, f.P2AnimLockMs - ms);
@@ -1124,8 +1171,7 @@ public sealed partial class MobWorld
         f.ActiveLaserPair = -1;
         f.LaserBlock0 = f.LaserBlock1 = -1;
         f.LaserExplosionMs = 0;
-        f.AlarmLeftMs = 0;
-        f.AlarmTickAccMs = 0;
+        f.AlarmLeftMs = f.AlarmFinishLeftMs = f.AlarmTickAccMs = 0;
         f.BombLeftMs = 0;
         f.BombResult = PapulatusData.BombResultNone;
         f.BombResultFxMs = 0;
@@ -1158,17 +1204,13 @@ public sealed partial class MobWorld
         f.Phase2Uid = 0;
         f.OrbTimerMs = 0;
         f.ActiveLaserPair = -1;
-        f.AlarmLeftMs = 0;
+        f.AlarmLeftMs = f.AlarmFinishLeftMs = f.AlarmTickAccMs = 0;
         f.LaserExplosionMs = 0;
         foreach (var c in f.Cranes) { c.HolderPlayerId = -1; c.HoldLeftMs = 0; c.OffsetY = 0; }
         f.CraneReleaseCds.Clear();
         ClearPapulatusP1WarningsAndCracks(f);
         ClearPapulatusCurseMobs(f);
-        ClearPapulatusRouletteMobs(f);
-        f.SleepRouletteActive = false;
-        f.PauseLaserAndAlarm = false;
-        f.RouletteLeftMs = 0;
-        f.RouletteSealedMask = 0;
+        ClearPapulatusRoulette(f, leavingPhase: true);
         f.CursePlayerMs.Clear();
         f.BossCurseMs = 0;
         f.CurseKind = PapulatusData.CurseNone;

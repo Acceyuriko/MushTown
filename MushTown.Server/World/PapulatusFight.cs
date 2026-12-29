@@ -49,12 +49,14 @@ public sealed class PapulatusFight
     // CPAP-4 sleep/heal wheel sets this true to pause lasers & alarm while cranes continue running.
     public bool PauseLaserAndAlarm { get; set; }
     public bool SleepRouletteActive { get; internal set; }
-    public bool RouletteUsed { get; internal set; }
+    public int RouletteCooldownMs { get; internal set; }
     public int RouletteLeftMs { get; internal set; }
     public short RouletteMinutes { get; internal set; }
     public byte RouletteSealedMask { get; internal set; }
     public byte[] RoulettePcts { get; internal set; } = new byte[PapulatusData.RouletteSectorCount];
-    public List<int> RouletteMobUids { get; } = new();
+    internal Dictionary<int, int> DarkstarSlots { get; } = new(); // live UID -> life index
+    internal long[] DarkstarDueMs { get; } = new long[PapulatusData.DarkstarSpawns.Length];
+    public IReadOnlyCollection<int> RouletteMobUids => DarkstarSlots.Keys;
 
     public int RouletteSector => PapulatusData.RouletteSectorOf(RouletteMinutes);
 
@@ -86,6 +88,11 @@ public sealed class PapulatusFight
     // Alarm (120s cycle, 30s active, 10%/s damage, 6s potion CD, alternating atom_60/61 clockwork rain)
     public int AlarmCooldownMs { get; internal set; } = PapulatusData.AlarmIntervalMs;
     public int AlarmLeftMs { get; internal set; }
+    public int AlarmFinishLeftMs { get; internal set; }
+    public bool CastingAlarm => AlarmLeftMs > 0 || AlarmFinishLeftMs > 0;
+    internal (string Action, int ElapsedMs) AlarmPose => AlarmLeftMs > 0
+        ? (PapulatusData.AlarmAction(BossMobId, false), PapulatusData.AlarmDurationMs - AlarmLeftMs)
+        : (PapulatusData.AlarmAction(BossMobId, true), PapulatusData.AlarmFinishMs - AlarmFinishLeftMs);
     public int AlarmTickAccMs { get; internal set; }
     public int ClockworkSpawnCdMs { get; internal set; } = PapulatusData.ClockworkSpawnIntervalMs;
     public int ClockworkIndex { get; internal set; }
@@ -149,7 +156,7 @@ public sealed class PapulatusFight
     public bool IsPhase2Uid(int uid) => Phase2Uid != 0 && uid == Phase2Uid;
     public bool IsCrackUid(int uid) => Cracks.Any(c => c.Uid == uid);
     public bool IsCurseMobUid(int uid) => CurseMobUids.Contains(uid);
-    public bool IsRouletteMobUid(int uid) => RouletteMobUids.Contains(uid);
+    public bool IsRouletteMobUid(int uid) => DarkstarSlots.ContainsKey(uid);
     public bool IsMirrorUid(int uid) => MirrorImageUids.Contains(uid);
     public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid) || IsCrackUid(uid) || IsCurseMobUid(uid) || IsRouletteMobUid(uid) || IsMirrorUid(uid);
 

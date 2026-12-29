@@ -167,6 +167,39 @@ public sealed class PapulatusClientTests
         Assert.AreEqual(PapulatusData.ChaosDifficulty, window.Difficulties.Single().Difficulty);
     }
 
+    [DataTestMethod]
+    [DataRow(8500021, "skill3", "skill4")]
+    [DataRow(8500022, "skill5", "skill6")]
+    public void AlarmFrames_LoopFrom21AndReturnToIdleAfterFinish(int mob, string cast, string finish)
+    {
+        var file = Path.Combine(RepoRoot(), "assets", "mob", $"{mob}.json");
+        var data = System.Text.Json.JsonSerializer.Deserialize<MobData>(File.ReadAllText(file))!;
+        var art = new GameObject().Add(new MobArt { Mob = mob, Data = data });
+        art.SetAction(cast);
+        Assert.AreEqual(33, art.Frames.Count);
+        art.Update(4.5f);
+        Assert.AreEqual(21, art.Frame);
+        art.Update(0.72f);
+        Assert.AreEqual(21, art.Frame);
+        art.SetBound(true);
+        art.Update(0.12f);
+        art.SetBound(false);
+        Assert.AreEqual(23, art.Frame);
+        art.Update(24f);
+        Assert.AreEqual(cast, art.Action);
+        Assert.IsTrue(art.Frame is >= 21 and < 33);
+        art.SetAction(finish);
+        Assert.AreEqual(PapulatusData.AlarmFinishMs, art.Frames.Sum(f => f.Delay));
+        art.Update(2.159f);
+        Assert.AreEqual(finish, art.Action);
+        art.Update(0.002f);
+        Assert.AreEqual(art.Idle, art.Action);
+        art.SetAction(cast);
+        art.SetAction("die1");
+        art.Update(5);
+        Assert.IsTrue(art.Owner.Dead);
+    }
+
     [TestMethod]
     public void RouletteClock_HandsMatchSectors_GateTracksSealRangeAndExit()
     {
