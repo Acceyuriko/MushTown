@@ -214,7 +214,7 @@ public partial class MushTownGame
         SlotTarget(cell) is { Kind: BindKind.Item } target && _items.ContainsKey(target.Id) ? target.Id : 0;
 
     // The map's potion cooldown in ms (WZ consumeItemCoolTime is seconds; 0 on a map without it).
-    private int PotionCooldownMs => _mapSession.Map.Info.ConsumeItemCoolTime * 1000;
+    private int PotionCooldownMs => EffectivePotionCooldownMs(_mapSession.Map.Info.ConsumeItemCoolTime * 1000);
 
     private bool DrinkPotion(CharaSlot chara, ItemData item, long maxHp, long maxMp) =>
         _combat.Fighter.DrinkPotion(chara, item, maxHp, maxMp, PotionCooldownMs);

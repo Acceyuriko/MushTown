@@ -84,4 +84,38 @@ public sealed class PapulatusClientTests
         Assert.AreEqual(PapulatusData.BattleMap, game.GameMap.MapId);
         Assert.AreEqual(1, Inventory.Count(chara, "etc", PapulatusData.CrackedPieceItemId));
     }
+
+    [TestMethod]
+    public void AlarmPotionCooldown_Is6sDuringAlarm_AndRestores5sAfter()
+    {
+        var chara = new CharaSlot { Name = "hero", Level = 200 };
+        Inventory.Ensure(chara);
+        using var game = TestGame.Loaded("cpap-cd.png", chara);
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        var pap = MushTownGame.ImplementedFamilies(game.BossParty).Single(f => f.Id == PapulatusData.Family);
+        var diff = MushTownGame.ImplementedDifficulties(pap).Single();
+        Assert.IsTrue(game.EnterBossRoom(pap, diff));
+
+        int baseMs = PapulatusData.ConsumeItemCoolTimeSec * 1000;
+        Assert.AreEqual(5000, game.EffectivePotionCooldownMs(baseMs));
+
+        TestGame.Call(game, "ApplyPapulatusRoom", new PapulatusRoomEvent(
+            PapulatusData.BattleMap, new short[6], new[] { -1, -1, -1, -1, -1, -1 },
+            -1, 0f, 0f, 0f, 0f, -1, -1, AlarmLeftMs: 15_000, ExplosionMs: 0));
+        Assert.AreEqual(6000, game.EffectivePotionCooldownMs(baseMs));
+
+        TestGame.Call(game, "ApplyPapulatusRoom", new PapulatusRoomEvent(
+            PapulatusData.BattleMap, new short[6], new[] { -1, -1, -1, -1, -1, -1 },
+            -1, 0f, 0f, 0f, 0f, -1, -1, AlarmLeftMs: 0, ExplosionMs: 0));
+        Assert.AreEqual(5000, game.EffectivePotionCooldownMs(baseMs));
+
+        // Leaving battle map clears _cpapRoom even if alarm was active.
+        TestGame.Call(game, "ApplyPapulatusRoom", new PapulatusRoomEvent(
+            PapulatusData.BattleMap, new short[6], new[] { -1, -1, -1, -1, -1, -1 },
+            -1, 0f, 0f, 0f, 0f, -1, -1, AlarmLeftMs: 15_000, ExplosionMs: 0));
+        game.LeaveBossRoom();
+        Assert.IsNull(game.PapulatusRoomState);
+        Assert.AreEqual(5000, game.EffectivePotionCooldownMs(baseMs));
+    }
 }

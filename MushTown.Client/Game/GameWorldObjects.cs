@@ -52,18 +52,18 @@ public partial class MushTownGame
     private static readonly Type[] NetEvents =
     {
         typeof(MarkEvent), typeof(MobDotEvent), typeof(DrainEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent),
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(MobPowerEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), typeof(GolluxBombEvent), typeof(HazardSpawnEvent), typeof(HazardClearEvent), typeof(PlayerDebuffEvent), typeof(UserEffectEvent), typeof(PnoTrigramEvent),
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(MobPowerEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), typeof(GolluxBombEvent), typeof(HazardSpawnEvent), typeof(HazardClearEvent), typeof(PlayerDebuffEvent), typeof(UserEffectEvent), typeof(PnoTrigramEvent), typeof(PapulatusRoomEvent),
     };
 
     private static readonly Type[] LocalFxEvents =
     {
-        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(MobPowerEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), typeof(GolluxBombEvent), typeof(HazardSpawnEvent), typeof(HazardClearEvent), typeof(PlayerDebuffEvent), typeof(UserEffectEvent), typeof(PnoTrigramEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
+        typeof(MeteorDropEvent), typeof(CooldownResetEvent), typeof(CooldownCutEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(ZoneBlastEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(MobPowerEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), typeof(GolluxBombEvent), typeof(HazardSpawnEvent), typeof(HazardClearEvent), typeof(PlayerDebuffEvent), typeof(UserEffectEvent), typeof(PnoTrigramEvent), typeof(PapulatusRoomEvent), // what the world raises after the cast: the orbs a landed orb made, the orbs that were set going (the cast's own spawns are taken at the cast)
     };
 
     // What the shop entry throws away (the shop shows nothing of the map).
     private static readonly Type[] ShopDiscardedEvents =
     {
-        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(MobPowerEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), typeof(GolluxBombEvent), typeof(HazardSpawnEvent), typeof(HazardClearEvent), typeof(PlayerDebuffEvent), typeof(UserEffectEvent), typeof(PnoTrigramEvent),
+        typeof(MarkEvent), typeof(MobDotEvent), typeof(BallEvent), typeof(OrbSpawnEvent), typeof(OrbEvent), typeof(ZoneEvent), typeof(SummonEvent), typeof(SummonActEvent), typeof(PoolBlastEvent), typeof(MeteorDropEvent), typeof(ChainPoisonEvent), typeof(ChainCrystalEvent), typeof(BossStateEvent), typeof(BossPlatformsEvent), typeof(MobActionEvent), typeof(MobPowerEvent), typeof(AreaWarningEvent), typeof(GrabEvent), typeof(FixedHurtEvent), typeof(BossLeaveEvent), typeof(GolluxBombEvent), typeof(HazardSpawnEvent), typeof(HazardClearEvent), typeof(PlayerDebuffEvent), typeof(UserEffectEvent), typeof(PnoTrigramEvent), typeof(PapulatusRoomEvent),
     };
 
     private void RegisterWorldEvents()
@@ -125,6 +125,7 @@ public partial class MushTownGame
         _events.On<PlayerDebuffEvent>(ApplyPlayerDebuff);
         _events.On<UserEffectEvent>(ApplyUserEffect);
         _events.On<PnoTrigramEvent>(ApplyPnoTrigram);
+        _events.On<PapulatusRoomEvent>(ApplyPapulatusRoom);
         _events.On<ChainPoisonEvent>(ApplyChainPoison);
         _events.On<ChainCrystalEvent>(ApplyChainCrystal);
         _events.On<CooldownResetEvent>(cr => _combat.Fighter.Cooldowns[cr.Skill] = 0); // my own cooldown, ended by my Mist Eruption (only ever sent to me)

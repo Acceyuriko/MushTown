@@ -135,7 +135,7 @@ internal static class BossPreloadCatalog
         MobIds: PapulatusData.MobIds,
         EffectSheets: Array.Empty<string>(),
         DebuffEffects: Array.Empty<string>(),
-        AtomEffects: Array.Empty<string>()
+        AtomEffects: new[] { "atom_60", "atom_61" }
     );
 
     internal static readonly BossPreloadManifest[] All =

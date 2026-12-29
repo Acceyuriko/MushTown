@@ -443,7 +443,7 @@ public sealed partial class MobWorld
         foreach (var cpb in _cpbFights.Values.ToList())
             TickPinkBean(cpb, ms, players, moves, strikes);
         foreach (var cpap in _cpapFights.Values.ToList())
-            TickPapulatus(cpap, ms);
+            TickPapulatus(cpap, ms, players);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;

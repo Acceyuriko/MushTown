@@ -213,6 +213,7 @@ public partial class MushTownGame
             DrawMobPower(_mobs[uid]);
         foreach (var a in _areaWarnings) DrawAreaWarning(a);
         DrawClientHazards();
+        DrawPapulatusMechanisms();
         foreach (var draw in onCharDraws) draw();
         DrawUserEffects();
         foreach (var draw in ActorOrder.BackToFront(dropDraws)) draw(); // ground drops and the Eye shadow

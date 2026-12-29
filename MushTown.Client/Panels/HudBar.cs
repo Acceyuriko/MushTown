@@ -501,6 +501,7 @@ public partial class MushTownGame
         bossBar.Add(new BossBar(FindBoss));
         bossBar.Add(new BossRoomBoxes(() => _bossRoomNumbers));
         bossBar.Add(new Invoke(DrawGolluxHud));
+        bossBar.Add(new Invoke(DrawPapulatusHud));
         bossBar.Add(new FloatNotice(CurrentNotice));
         _uiScene.Add(bossBar);
         _uiScene.Add(BuildQuickMenu()); // the quick menu icon row: the top of the HUD band, so the clicks land there
@@ -581,6 +582,18 @@ public partial class MushTownGame
             gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx, cy, cap.Width + 24, cap.Height + 10), new Color(10, 12, 18, 220));
             gfx.Sb.Draw(cap, new Vector2(cx + 12, cy + 5), Color.White);
         }
+    }
+
+    // Chaos Papulatus (220080300) Alarm countdown banner (independent of DrawGolluxHud).
+    private void DrawPapulatusHud(UiGfx gfx)
+    {
+        if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { AlarmLeftMs: > 0 } cpapAlarm) return;
+        int sec = (cpapAlarm.AlarmLeftMs + 999) / 1000;
+        var alarmTex = gfx.Ui.GetSized($"ALARM  00:{sec:D2}", 13);
+        int ax = (GameWidth - alarmTex.Width - 28) / 2, ay = 92;
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(ax, ay, alarmTex.Width + 28, alarmTex.Height + 10), new Color(110, 18, 42, 225));
+        gfx.Sb.Draw(gfx.Pixel, new Rectangle(ax, ay + alarmTex.Height + 8, alarmTex.Width + 28, 2), new Color(255, 110, 110));
+        gfx.Sb.Draw(alarmTex, new Vector2(ax + 14, ay + 5), Color.White);
     }
 
     // The HP/MP bars chase the live share instead of jumping: a simple

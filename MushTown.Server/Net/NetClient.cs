@@ -43,6 +43,7 @@ public sealed class NetClient : IDisposable
         [Net.PlayerDebuff] = r => PlayerDebuffEvent.Decode(r),
         [Net.UserEffect] = r => UserEffectEvent.Decode(r),
         [Net.PnoTrigram] = r => PnoTrigramEvent.Decode(r),
+        [Net.PapulatusRoom] = r => PapulatusRoomEvent.Decode(r),
     };
 
     private readonly Action<string> _log;

@@ -119,6 +119,7 @@ public static class Net
     public const byte Chair = 80;        // client -> server: int chairId (0 = stand up); server -> map: int playerId, int chairId
     public const byte PnoTrigram = 81;   // server -> client (everyone): Princess No Eight Trigrams state + hold progress + notice
     public const byte PnoHold = 82;      // client -> server: byte holding (1 = hold Space/Interact on Stopable trigram)
+    public const byte PapulatusRoom = 83; // server -> client (everyone): Chaos Papulatus cranes, lasers, alarm & explosion flash
 
     public const byte EffectLevelUp = 1;
     public const byte EffectEnchantSuccess = 2;
@@ -1167,6 +1168,55 @@ public readonly record struct PnoTrigramEvent(
 
     public static PnoTrigramEvent Decode(BinaryReader r) =>
         new(r.ReadInt32(), r.ReadUInt16(), r.ReadInt32(), r.ReadSByte(), r.ReadInt32(), r.ReadInt32(), r.ReadSByte());
+}
+
+// Broadcast Chaos Papulatus room mechanism state (6 cranes, 1 active laser pair with clipped lengths/blockers,
+// alarm remaining ms, and laser-cross explosion flash ms).
+public readonly record struct PapulatusRoomEvent(
+    int Map,
+    short[] CraneYs,
+    int[] CraneHolders,
+    sbyte LaserPair,
+    float LaserAngle0,
+    float LaserAngle1,
+    float LaserLen0,
+    float LaserLen1,
+    int LaserBlock0,
+    int LaserBlock1,
+    int AlarmLeftMs,
+    int ExplosionMs) : IWorldEvent
+{
+    byte IWorldEvent.Type => Net.PapulatusRoom;
+    int IWorldEvent.Audience => IWorldEvent.Everyone;
+
+    public void Encode(BinaryWriter w)
+    {
+        w.Write(Map);
+        for (int i = 0; i < PapulatusData.Cranes.Length; i++)
+            w.Write(i < CraneYs.Length ? CraneYs[i] : (short)0);
+        for (int i = 0; i < PapulatusData.Cranes.Length; i++)
+            w.Write(i < CraneHolders.Length ? CraneHolders[i] : -1);
+        w.Write(LaserPair);
+        w.Write(LaserAngle0);
+        w.Write(LaserAngle1);
+        w.Write(LaserLen0);
+        w.Write(LaserLen1);
+        w.Write(LaserBlock0);
+        w.Write(LaserBlock1);
+        w.Write(AlarmLeftMs);
+        w.Write(ExplosionMs);
+    }
+
+    public static PapulatusRoomEvent Decode(BinaryReader r)
+    {
+        int map = r.ReadInt32();
+        var ys = new short[PapulatusData.Cranes.Length];
+        for (int i = 0; i < ys.Length; i++) ys[i] = r.ReadInt16();
+        var holders = new int[PapulatusData.Cranes.Length];
+        for (int i = 0; i < holders.Length; i++) holders[i] = r.ReadInt32();
+        return new(map, ys, holders, r.ReadSByte(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
+            r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+    }
 }
 
 // Accumulates raw TCP bytes and yields whole payloads (header eaten).

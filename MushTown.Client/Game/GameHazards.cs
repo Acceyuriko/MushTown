@@ -1183,6 +1183,7 @@ public partial class MushTownGame
     {
         if (_shot.Path == null) return;
         string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (PosePapulatusP2Shot(name)) return;
         if (!name.StartsWith("cpap1-", StringComparison.Ordinal)) return;
         if (_mapSession.Id == PapulatusData.LobbyMap && name.Contains("lobby", StringComparison.Ordinal))
         {
