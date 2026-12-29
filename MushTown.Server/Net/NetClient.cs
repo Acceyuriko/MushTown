@@ -382,6 +382,12 @@ public sealed class NetClient : IDisposable
         SendFrame(Net.Encode(Net.PnoHold, w => w.Write((byte)(holding ? 1 : 0))));
     }
 
+    public void SendPapulatusSeal()
+    {
+        if (!Connected) return;
+        SendFrame(Net.Encode(Net.PapulatusSeal, _ => { }));
+    }
+
     // One party chat line: the server relays it to the party only.
     public void SendPartyChat(string text)
     {

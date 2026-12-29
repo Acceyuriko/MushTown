@@ -191,7 +191,68 @@ public static class PapulatusData
         "attack2" => 2_220,
         "skill1" => 1_500,
         "skill5" => 1_500,
+        "wakeup" => 1_970,
         _ => 0,
+    };
+
+    // --- CPAP-4 P1 Sleep / Heal Roulette (8500021 S2 241/7, config.json heal_Mission) ---
+    public const int RouletteTriggerHpPct = 20;
+    public const int RouletteDurationMs = 60_000;
+    public const int RouletteSectorCount = 6;
+    public const int RouletteTotalMinutes = 720;     // 12-hour clockface
+    public const int RouletteMinutesPerSector = 120; // 2 hours per sector (60 deg)
+    public const byte RouletteAllSealedMask = 0b0011_1111;
+    public const int TimeGateInteractHalfW = 80;
+    public const int TimeGateInteractHalfH = 55;
+    public const int ClockfaceCenterX = 281;
+    public const int ClockfaceCenterY = -180;
+    public const int ClockfaceRadius = 126;
+
+    // From assets/papulatus/config.json heal_Mission.hp: 0%, 1%, 10%, 100%.
+    // [未核实] Exact sector probability weights when chaos setCount sums to 7 (>6); guarantees >=1 x 0% and >=1 x 100%.
+    public static readonly byte[] RouletteHealPool = { 0, 1, 10, 100 };
+
+    public const int TimeTravelItemMin = 2437659;
+    public const int TimeTravelItemMax = 2437664;
+    public static bool IsTimeTravelItem(int itemId) => itemId is >= TimeTravelItemMin and <= TimeTravelItemMax;
+    public static bool IsInstantPickupItem(int itemId) => IsInstantTimeItem(itemId) || IsTimeTravelItem(itemId);
+
+    // Clockwise minutes added by Time Travel Item 1..6 (+10m/+30m/+50m/+2h/+4h/+9h per Wiki).
+    public static int TimeTravelMinutes(int itemId) => itemId switch
+    {
+        2437659 => 10,
+        2437660 => 30,
+        2437661 => 50,
+        2437662 => 120,
+        2437663 => 240,
+        2437664 => 540,
+        _ => 0,
+    };
+
+    public static string TimeTravelLabel(int itemId) => itemId switch
+    {
+        2437659 => "10m",
+        2437660 => "30m",
+        2437661 => "50m",
+        2437662 => "2h",
+        2437663 => "4h",
+        2437664 => "9h",
+        _ => "",
+    };
+
+    public static int RouletteSectorOf(int minutes) => ((minutes % RouletteTotalMinutes + RouletteTotalMinutes) % RouletteTotalMinutes) / RouletteMinutesPerSector;
+
+    public static bool IsNearTimeGate(float x, float y) =>
+        Math.Abs(x - TimeGateX) <= TimeGateInteractHalfW && Math.Abs(y - TimeGateY) <= TimeGateInteractHalfH;
+
+    // [未核实] Exact darkstar spawn count/positions and drop table split (low -> 10m/30m/1h, high -> 3h/6h/9h).
+    public static readonly (int MobId, int X, int Y)[] DarkstarSpawns =
+    {
+        (LowDarkstarMob, -520, GroundY),
+        (LowDarkstarMob, 240, GroundY),
+        (LowDarkstarMob, 740, GroundY),
+        (HighDarkstarMob, -360, 46),
+        (HighDarkstarMob, 520, 46),
     };
 
     public const float PlayerBodyCenterOffsetY = -30f;

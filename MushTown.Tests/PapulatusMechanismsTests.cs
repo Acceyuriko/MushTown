@@ -33,6 +33,8 @@ public sealed class PapulatusMechanismsTests
         assets.AddMob(PapulatusData.CrackInTimeMob, 1_000_000_000L, def: 0);
         assets.AddMob(PapulatusData.CurseTimerMobA, 1_079_850L, def: 0);
         assets.AddMob(PapulatusData.CurseTimerMobB, 8_098_875L, def: 0);
+        assets.AddMob(PapulatusData.LowDarkstarMob, 50_000_000L, def: 0);
+        assets.AddMob(PapulatusData.HighDarkstarMob, 100_000_000L, def: 0);
         return assets;
     }
 
@@ -142,7 +144,15 @@ public sealed class PapulatusMechanismsTests
             PapulatusData.BattleMap,
             new short[] { 10, 20, 30, 40, 50, 60 },
             new[] { 1, -1, 2, -1, -1, -1 },
-            2, 12.5f, 240.0f, 300.5f, 913.0f, 1, -1, 18500, 1200);
+            2, 12.5f, 240.0f, 300.5f, 913.0f, 1, -1, 18500, 1200,
+            BossCurseMs: 24_000,
+            CurseKind: PapulatusData.CurseSeal,
+            CursePlayerIds: new[] { 1, 2 },
+            CursePlayerMs: new[] { 12_000, 8_500 },
+            RouletteLeftMs: 45_000,
+            RouletteMinutes: 150,
+            RouletteSealedMask: 0b00_1001,
+            RoulettePcts: new byte[] { 100, 10, 1, 0, 100, 1 });
         using var ms = new MemoryStream();
         using (var w = new BinaryWriter(ms, System.Text.Encoding.UTF8, leaveOpen: true))
             ev.Encode(w);
@@ -156,5 +166,13 @@ public sealed class PapulatusMechanismsTests
         Assert.AreEqual(ev.LaserBlock0, back.LaserBlock0);
         Assert.AreEqual(ev.AlarmLeftMs, back.AlarmLeftMs);
         Assert.AreEqual(ev.ExplosionMs, back.ExplosionMs);
+        Assert.AreEqual(ev.BossCurseMs, back.BossCurseMs);
+        Assert.AreEqual(ev.CurseKind, back.CurseKind);
+        CollectionAssert.AreEqual(ev.CursePlayerIds, back.CursePlayerIds);
+        CollectionAssert.AreEqual(ev.CursePlayerMs, back.CursePlayerMs);
+        Assert.AreEqual(ev.RouletteLeftMs, back.RouletteLeftMs);
+        Assert.AreEqual(ev.RouletteMinutes, back.RouletteMinutes);
+        Assert.AreEqual(ev.RouletteSealedMask, back.RouletteSealedMask);
+        CollectionAssert.AreEqual(ev.RoulettePcts, back.RoulettePcts);
     }
 }

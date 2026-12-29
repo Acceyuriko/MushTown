@@ -364,7 +364,17 @@ public sealed partial class MobWorld
             dirty = true;
         }
 
-        if (f.SleepRouletteActive) return dirty;
+        if (f.SleepRouletteActive)
+        {
+            dirty |= TickPapulatusRoulette(f, boss, ms);
+            return dirty;
+        }
+
+        if (!f.RouletteUsed && boss.Hp > 0 && boss.Hp * 100L <= boss.MaxHp * PapulatusData.RouletteTriggerHpPct)
+        {
+            StartPapulatusRoulette(f, boss);
+            return true;
+        }
 
         f.P1A1CdMs = Math.Max(0, f.P1A1CdMs - ms);
         f.P1A2CdMs = Math.Max(0, f.P1A2CdMs - ms);
@@ -619,14 +629,136 @@ public sealed partial class MobWorld
 
     public bool ApplyPapulatusTimeItem(int playerId, int map, int itemId)
     {
-        if (map != PapulatusData.BattleMap || !PapulatusData.IsInstantTimeItem(itemId)) return false;
-        if (!_cpapFights.TryGetValue(map, out var f) || !f.CursePlayerMs.TryGetValue(playerId, out int cur)) return false;
+        if (map != PapulatusData.BattleMap || !PapulatusData.IsInstantPickupItem(itemId)) return false;
+        if (!_cpapFights.TryGetValue(map, out var f)) return false;
+        if (PapulatusData.IsTimeTravelItem(itemId))
+        {
+            if (!f.SleepRouletteActive) return false;
+            int addMin = PapulatusData.TimeTravelMinutes(itemId);
+            if (addMin <= 0) return false;
+            f.RouletteMinutes = (short)((f.RouletteMinutes + addMin) % PapulatusData.RouletteTotalMinutes);
+            Events.Raise(f.ToRoomEvent());
+            return true;
+        }
+        if (!f.CursePlayerMs.TryGetValue(playerId, out int cur)) return false;
         int next = itemId == PapulatusData.TimeDoubleItemId
             ? Math.Min(PapulatusData.CurseMaxPlayerMs, cur * 2)
             : Math.Max(PapulatusData.CurseMinPlayerMs, cur / 2);
         f.CursePlayerMs[playerId] = next;
         Events.Raise(f.ToRoomEvent());
         return true;
+    }
+
+    public void StartPapulatusRoulette(PapulatusFight f, Mob boss)
+    {
+        if (f.SleepRouletteActive || f.Cleared || f.Failed) return;
+        f.RouletteUsed = true;
+        f.EnterSleepRoulette();
+        ClearPapulatusP1WarningsAndCracks(f);
+        f.P1AnimLockMs = 0;
+
+        boss.Untouchable = true;
+        Events.Raise(new MobActionEvent(boss.Uid, "sleep", (sbyte)(boss.FacingRight ? 1 : -1)));
+
+        // Build 6-sector heal pool guaranteeing at least one 0% and one 100%, filled from config.json heal_Mission values.
+        var pool = PapulatusData.RouletteHealPool;
+        var sectors = new byte[PapulatusData.RouletteSectorCount];
+        sectors[0] = 0;
+        sectors[1] = 100;
+        for (int i = 2; i < sectors.Length; i++)
+            sectors[i] = pool[f.Rng.Next(pool.Length)];
+        for (int i = sectors.Length - 1; i > 0; i--)
+        {
+            int j = f.Rng.Next(i + 1);
+            (sectors[i], sectors[j]) = (sectors[j], sectors[i]);
+        }
+        f.RoulettePcts = sectors;
+        f.RouletteSealedMask = 0;
+        f.RouletteMinutes = (short)(f.Rng.Next(PapulatusData.RouletteSectorCount) * PapulatusData.RouletteMinutesPerSector);
+        f.RouletteLeftMs = PapulatusData.RouletteDurationMs;
+
+        ClearPapulatusRouletteMobs(f);
+        foreach (var (mobId, x, y) in PapulatusData.DarkstarSpawns)
+        {
+            var st = _assets.Mob(mobId);
+            var ds = Plant(_uids.NextMob(), mobId, f.Map, x, y, st);
+            ds.FacingRight = x < 0;
+            AddMob(ds);
+            FightSpawn(ds, facingRight: ds.FacingRight, firstAction: "stand");
+            f.RouletteMobUids.Add(ds.Uid);
+        }
+        Events.Raise(f.ToRoomEvent());
+    }
+
+    public bool TrySealPapulatusSector(int map, int playerId, float x, float y)
+    {
+        if (map != PapulatusData.BattleMap || Players.IsDead(playerId)) return false;
+        if (!_cpapFights.TryGetValue(map, out var f) || !f.SleepRouletteActive) return false;
+        if (!PapulatusData.IsNearTimeGate(x, y)) return false;
+        int sector = f.RouletteSector;
+        byte bit = (byte)(1 << sector);
+        if ((f.RouletteSealedMask & bit) != 0) return false;
+
+        f.RouletteSealedMask |= bit;
+        if (f.RouletteSealedMask == PapulatusData.RouletteAllSealedMask && LiveByUid(f.Phase1Uid) is { } boss)
+            EndPapulatusRoulette(f, boss);
+        else
+            Events.Raise(f.ToRoomEvent());
+        return true;
+    }
+
+    private bool TickPapulatusRoulette(PapulatusFight f, Mob boss, int ms)
+    {
+        f.RouletteLeftMs = Math.Max(0, f.RouletteLeftMs - ms);
+        if (f.RouletteLeftMs == 0 || f.RouletteSealedMask == PapulatusData.RouletteAllSealedMask)
+        {
+            EndPapulatusRoulette(f, boss);
+            return true;
+        }
+        return true;
+    }
+
+    private void EndPapulatusRoulette(PapulatusFight f, Mob boss)
+    {
+        int maxPct = 0;
+        for (int i = 0; i < PapulatusData.RouletteSectorCount; i++)
+        {
+            if ((f.RouletteSealedMask & (1 << i)) == 0 && f.RoulettePcts[i] > maxPct)
+                maxPct = f.RoulettePcts[i];
+        }
+        if (maxPct > 0)
+        {
+            long heal = boss.MaxHp * maxPct / 100L;
+            boss.Hp = Math.Min(boss.MaxHp, boss.Hp + heal);
+            _strikes.Add((new Hit(boss.Uid, boss.Map, 0, boss.Hp, 0, 0, boss.MobId, false, Settle: true, MpGain: 0, Dot: true), -1));
+        }
+
+        boss.Untouchable = false;
+        f.SleepRouletteActive = false;
+        f.PauseLaserAndAlarm = false;
+        f.RouletteLeftMs = 0;
+        f.RouletteSealedMask = 0;
+        ClearPapulatusRouletteMobs(f);
+        Events.Raise(new MobActionEvent(boss.Uid, "wakeup", (sbyte)(boss.FacingRight ? 1 : -1)));
+        f.P1AnimLockMs = PapulatusData.P1AnimLockMs("wakeup");
+        Events.Raise(f.ToRoomEvent());
+    }
+
+    private void ClearPapulatusRouletteMobs(PapulatusFight f)
+    {
+        foreach (int uid in f.RouletteMobUids)
+            if (LiveByUid(uid) is { } mob) RemoveFightMob(mob);
+        f.RouletteMobUids.Clear();
+    }
+
+    private void OnPapulatusRouletteMobDied(PapulatusFight f, Mob m, int attacker)
+    {
+        f.RouletteMobUids.Remove(m.Uid);
+        int itemId = m.MobId == PapulatusData.LowDarkstarMob
+            ? 2437659 + f.Rng.Next(3)
+            : 2437662 + f.Rng.Next(3);
+        var data = _maps[m.Map];
+        AddDrop(data, m.Map, m.X, FeetOnFloor(m), m.X, m.Y - 24f, "use", DropKind.Item, itemId, 1, 0, owner: attacker);
     }
 
     private void ClearPapulatusP1WarningsAndCracks(PapulatusFight f)
@@ -669,6 +801,11 @@ public sealed partial class MobWorld
         // Room mechanisms (cranes, lasers, and remaining alarm timer) explicitly persist across P1 -> P2!
         ClearPapulatusP1WarningsAndCracks(f);
         ClearPapulatusCurseMobs(f);
+        ClearPapulatusRouletteMobs(f);
+        f.SleepRouletteActive = false;
+        f.PauseLaserAndAlarm = false;
+        f.RouletteLeftMs = 0;
+        f.RouletteSealedMask = 0;
         f.CursePlayerMs.Clear();
         f.BossCurseMs = 0;
         f.CurseKind = PapulatusData.CurseNone;
@@ -723,6 +860,11 @@ public sealed partial class MobWorld
         f.CraneReleaseCds.Clear();
         ClearPapulatusP1WarningsAndCracks(f);
         ClearPapulatusCurseMobs(f);
+        ClearPapulatusRouletteMobs(f);
+        f.SleepRouletteActive = false;
+        f.PauseLaserAndAlarm = false;
+        f.RouletteLeftMs = 0;
+        f.RouletteSealedMask = 0;
         f.CursePlayerMs.Clear();
         f.BossCurseMs = 0;
         f.CurseKind = PapulatusData.CurseNone;

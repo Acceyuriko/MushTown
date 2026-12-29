@@ -761,6 +761,7 @@ public partial class MushTownGame : Game
         _mover.AttackAction = _combat.AttackAction(dtMs); // a script runs as long as the lock, like a swing
         _mover.PoseAction = _combat.StepCastPose(dtMs); // a buff pose plays in the place of the stand
         StepChair(dtMs, dirNow, down, freshAlt, freshUp); // after StepCastPose so sitting pose isn't overwritten
+        bool consumedUp = !blocked && !stunned && freshUp && TryUsePapulatusTimeGate();
         _mover.Input = new PlayerInput
         {
             Dir = dirNow,
@@ -768,7 +769,7 @@ public partial class MushTownGame : Game
             Down = down,
             JumpHeld = alt,
             JumpPressed = freshAlt,
-            UpPressed = freshUp,
+            UpPressed = freshUp && !consumedUp,
             Locked = _combat.Fighter.AttackLock > 0 || _ropeLift, // a Rope Lift rise holds the keys: no walk, no jump, no ladder grab while it runs
             Walk = OwnWalk(),
             Jump = OwnJump(),

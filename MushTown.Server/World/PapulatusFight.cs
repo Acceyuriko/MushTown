@@ -49,6 +49,14 @@ public sealed class PapulatusFight
     // CPAP-4 sleep/heal wheel sets this true to pause lasers & alarm while cranes continue running.
     public bool PauseLaserAndAlarm { get; set; }
     public bool SleepRouletteActive { get; internal set; }
+    public bool RouletteUsed { get; internal set; }
+    public int RouletteLeftMs { get; internal set; }
+    public short RouletteMinutes { get; internal set; }
+    public byte RouletteSealedMask { get; internal set; }
+    public byte[] RoulettePcts { get; internal set; } = new byte[PapulatusData.RouletteSectorCount];
+    public List<int> RouletteMobUids { get; } = new();
+
+    public int RouletteSector => PapulatusData.RouletteSectorOf(RouletteMinutes);
 
     // Reserved hook for CPAP-4 sleep/heal roulette.
     public void EnterSleepRoulette()
@@ -116,7 +124,8 @@ public sealed class PapulatusFight
     public bool IsPhase2Uid(int uid) => Phase2Uid != 0 && uid == Phase2Uid;
     public bool IsCrackUid(int uid) => Cracks.Any(c => c.Uid == uid);
     public bool IsCurseMobUid(int uid) => CurseMobUids.Contains(uid);
-    public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid) || IsCrackUid(uid) || IsCurseMobUid(uid);
+    public bool IsRouletteMobUid(int uid) => RouletteMobUids.Contains(uid);
+    public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid) || IsCrackUid(uid) || IsCurseMobUid(uid) || IsRouletteMobUid(uid);
 
     public bool IsPlayerGrabbed(int playerId) => Cranes.Any(c => c.HolderPlayerId == playerId);
 
@@ -136,7 +145,11 @@ public sealed class PapulatusFight
         BossCurseMs,
         CurseKind,
         CursePlayerMs.Count > 0 ? CursePlayerMs.Keys.ToArray() : Array.Empty<int>(),
-        CursePlayerMs.Count > 0 ? CursePlayerMs.Values.ToArray() : Array.Empty<int>());
+        CursePlayerMs.Count > 0 ? CursePlayerMs.Values.ToArray() : Array.Empty<int>(),
+        RouletteLeftMs,
+        RouletteMinutes,
+        RouletteSealedMask,
+        RoulettePcts.ToArray());
 
     public void Clear() => Cleared = true;
     public void Fail() => Failed = true;

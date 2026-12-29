@@ -162,11 +162,16 @@ public partial class MushTownGame
                 SymbolSetChanged();
                 return;
             }
-            // Papulatus curse time adjusters (2437606 x2, 2437607 /2) runOnPickup immediately without entering bag.
-            if (PapulatusData.IsInstantTimeItem(id))
+            // Papulatus instant runOnPickup items: curse time adjusters (2437606 x2, 2437607 /2) and roulette time-travel items (2437659..2437664).
+            if (PapulatusData.IsInstantPickupItem(id))
             {
                 if (_mapSession.Local?.ApplyPapulatusTimeItem(0, _mapSession.Id, id) == true)
-                    LogEvent(id == PapulatusData.TimeDoubleItemId ? "Your time doubled!" : "Your time was halved!");
+                {
+                    if (PapulatusData.IsTimeTravelItem(id))
+                        LogEvent($"Time hand moved +{PapulatusData.TimeTravelLabel(id)}!");
+                    else
+                        LogEvent(id == PapulatusData.TimeDoubleItemId ? "Your time doubled!" : "Your time was halved!");
+                }
                 return;
             }
             // A Medal of Honor never enters the bag either (T-20261210111044): the pickup adds its Honor EXP at once. The open reroll window and the ability page redraw (AbilityChanged).
@@ -406,7 +411,7 @@ public partial class MushTownGame
     private bool CanTakeDrop(DropArt d, CharaSlot chara)
     {
         if (d.Kind == DropKind.Mesos) return true;
-        if (ArcaneSymbol.AreaOf(d.Id) >= 0 || _items[d.Id].HonorExp > 0 || PapulatusData.IsInstantTimeItem(d.Id)) return true;
+        if (ArcaneSymbol.AreaOf(d.Id) >= 0 || _items[d.Id].HonorExp > 0 || PapulatusData.IsInstantPickupItem(d.Id)) return true;
         if (MedalCollection.IsMedalId(d.Id) && MedalCollection.HasCopy(chara, d.Id)) return false;
         return Inventory.CanAdd(chara, d.Tab, d.Id, d.Count, d.Amount);
     }

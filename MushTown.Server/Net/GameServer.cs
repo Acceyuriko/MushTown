@@ -423,6 +423,15 @@ public sealed partial class GameServer : IDisposable
             }
             return;
         }
+        if (payload[0] == Net.PapulatusSeal && payload.Length == 1)
+        {
+            lock (_mobLock)
+            {
+                if (_mobs.Players.TryGetPos(id, out var pos) && pos.map == PapulatusData.BattleMap)
+                    WorldOf(id).TrySealPapulatusSector(pos.map, id, pos.x, pos.y);
+            }
+            return;
+        }
         if (payload[0] == Net.CashShop && payload.Length == 1)
         {
             OnCashShop(id);

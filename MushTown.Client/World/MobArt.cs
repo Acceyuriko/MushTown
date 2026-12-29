@@ -290,7 +290,7 @@ public sealed class MobArt : Component
             if (Action == "die1") { Owner.Dead = true; return; }
             // Only Von Bon floating shield (skillAfter1) / 5s dizzy (skillFail, WZ repeatFrameTime=5000)
             // and Vellum deep breath beam (attack10, WZ repeatFrameTime=4210) loop until server switches back.
-            if (!LoopsAction(Mob, Action) && (Action is "hit1" or "transform" or "regen" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal))) { Action = Idle; Frames = FramesOf(Idle); } // a flinch, transform, regen, or one-shot attack returns to idle
+            if (!LoopsAction(Mob, Action) && (Action is "hit1" or "transform" or "regen" or "wakeup" || Action.StartsWith("attack", StringComparison.Ordinal) || Action.StartsWith("skill", StringComparison.Ordinal))) { Action = Idle; Frames = FramesOf(Idle); } // a flinch, transform, regen, wakeup, or one-shot attack returns to idle
             Frame = 0;
         }
     }

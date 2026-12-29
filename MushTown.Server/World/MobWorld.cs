@@ -2600,6 +2600,11 @@ public sealed partial class MobWorld
                 OnPapulatusCurseMobDied(cpapBury, m, attacker);
                 return;
             }
+            if (cpapBury.IsRouletteMobUid(m.Uid))
+            {
+                OnPapulatusRouletteMobDied(cpapBury, m, attacker);
+                return;
+            }
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {

@@ -119,7 +119,8 @@ public static class Net
     public const byte Chair = 80;        // client -> server: int chairId (0 = stand up); server -> map: int playerId, int chairId
     public const byte PnoTrigram = 81;   // server -> client (everyone): Princess No Eight Trigrams state + hold progress + notice
     public const byte PnoHold = 82;      // client -> server: byte holding (1 = hold Space/Interact on Stopable trigram)
-    public const byte PapulatusRoom = 83; // server -> client (everyone): Chaos Papulatus cranes, lasers, alarm & explosion flash
+    public const byte PapulatusRoom = 83; // server -> client (everyone): Chaos Papulatus cranes, lasers, alarm, curse, roulette & explosion flash
+    public const byte PapulatusSeal = 84; // client -> server: no payload (press Up at timeGate00 to seal current roulette sector)
 
     public const byte EffectLevelUp = 1;
     public const byte EffectEnchantSuccess = 2;
@@ -1188,7 +1189,11 @@ public readonly record struct PapulatusRoomEvent(
     int BossCurseMs = 0,
     byte CurseKind = 0,
     int[]? CursePlayerIds = null,
-    int[]? CursePlayerMs = null) : IWorldEvent
+    int[]? CursePlayerMs = null,
+    int RouletteLeftMs = 0,
+    short RouletteMinutes = 0,
+    byte RouletteSealedMask = 0,
+    byte[]? RoulettePcts = null) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.PapulatusRoom;
     int IWorldEvent.Audience => IWorldEvent.Everyone;
@@ -1218,6 +1223,11 @@ public readonly record struct PapulatusRoomEvent(
             w.Write(CursePlayerIds![i]);
             w.Write(CursePlayerMs![i]);
         }
+        w.Write(RouletteLeftMs);
+        w.Write(RouletteMinutes);
+        w.Write(RouletteSealedMask);
+        for (int i = 0; i < PapulatusData.RouletteSectorCount; i++)
+            w.Write(RoulettePcts != null && i < RoulettePcts.Length ? RoulettePcts[i] : (byte)0);
     }
 
     public static PapulatusRoomEvent Decode(BinaryReader r)
@@ -1236,7 +1246,19 @@ public readonly record struct PapulatusRoomEvent(
         var cIds = count > 0 ? new int[count] : Array.Empty<int>();
         var cMs = count > 0 ? new int[count] : Array.Empty<int>();
         for (int i = 0; i < count; i++) { cIds[i] = r.ReadInt32(); cMs[i] = r.ReadInt32(); }
-        return new(map, ys, holders, laserPair, a0, a1, l0, l1, b0, b1, alarm, exp, bossCurse, curseKind, cIds, cMs);
+        int rouletteLeft = 0;
+        short rouletteMin = 0;
+        byte rouletteMask = 0;
+        var roulettePcts = Array.Empty<byte>();
+        if (r.BaseStream.Position < r.BaseStream.Length)
+        {
+            rouletteLeft = r.ReadInt32();
+            rouletteMin = r.ReadInt16();
+            rouletteMask = r.ReadByte();
+            roulettePcts = new byte[PapulatusData.RouletteSectorCount];
+            for (int i = 0; i < roulettePcts.Length; i++) roulettePcts[i] = r.ReadByte();
+        }
+        return new(map, ys, holders, laserPair, a0, a1, l0, l1, b0, b1, alarm, exp, bossCurse, curseKind, cIds, cMs, rouletteLeft, rouletteMin, rouletteMask, roulettePcts);
     }
 }
 

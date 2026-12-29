@@ -29,6 +29,15 @@ public partial class MushTownGame
         && _cpapRoom is { CraneHolders: { } holders }
         && Array.IndexOf(holders, LocalPlayerId) >= 0;
 
+    internal bool TryUsePapulatusTimeGate()
+    {
+        if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { RouletteLeftMs: > 0 }) return false;
+        if (!PapulatusData.IsNearTimeGate(_mover.X, _mover.Y)) return false;
+        if (_network.Client is { Connected: true }) _network.SendPapulatusSeal();
+        else _mapSession.Local?.TrySealPapulatusSector(_mapSession.Id, 0, _mover.X, _mover.Y);
+        return true;
+    }
+
     internal int EffectivePotionCooldownMs(int mapCooldownMs) =>
         _mapSession.Id == PapulatusData.BattleMap && _cpapRoom is { AlarmLeftMs: > 0 }
             ? PapulatusData.AlarmPotionCoolTimeSec * 1000
@@ -243,8 +252,36 @@ public partial class MushTownGame
 
     private bool PosePapulatusP2Shot(string name)
     {
-        if (!name.StartsWith("cpap2-", StringComparison.Ordinal) && !name.StartsWith("cpap3-", StringComparison.Ordinal)) return false;
+        if (!name.StartsWith("cpap2-", StringComparison.Ordinal)
+            && !name.StartsWith("cpap3-", StringComparison.Ordinal)
+            && !name.StartsWith("cpap4-", StringComparison.Ordinal)) return false;
         if (_mapSession.Id != PapulatusData.BattleMap) return false;
+        if (name.Contains("roulette", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp / 5, false, "sleep", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase1Mob, 1, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
+            ApplySpawnFull(920, PapulatusData.LowDarkstarMob, -520, PapulatusData.GroundY, 100_000_000L, 100_000_000L, true, "stand", 0);
+            ApplySpawnFull(921, PapulatusData.LowDarkstarMob, 240, PapulatusData.GroundY, 100_000_000L, 100_000_000L, false, "stand", 0);
+            ApplySpawnFull(922, PapulatusData.HighDarkstarMob, -360, 46, 200_000_000L, 200_000_000L, true, "stand", 0);
+            _mover.X = PapulatusData.TimeGateX;
+            _mover.Y = PapulatusData.TimeGateY;
+            _cpapRoom = new PapulatusRoomEvent(
+                _mapSession.Id,
+                new short[] { 110, 180, 90, 60, 130, 150 },
+                new[] { -1, -1, -1, -1, -1, -1 },
+                LaserPair: -1,
+                LaserAngle0: 0f, LaserAngle1: 0f,
+                LaserLen0: 0f, LaserLen1: 0f,
+                LaserBlock0: -1, LaserBlock1: -1,
+                AlarmLeftMs: 0,
+                ExplosionMs: 0,
+                RouletteLeftMs: 45_000,
+                RouletteMinutes: 150,
+                RouletteSealedMask: 0b00_1001,
+                RoulettePcts: new byte[] { 100, 10, 1, 0, 100, 1 });
+            SnapCamera();
+            return true;
+        }
         ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp, false, "stand", 0);
         ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase1Mob, 1, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
 
