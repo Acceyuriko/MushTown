@@ -52,12 +52,12 @@ public static partial class Export
     };
 
     // Normal-frame Gollux mobs (T-20261223102905): P1 jaw, P2 eyes, P3 jewel,
-    // Corrupted Veilstone adds, Hard reward heart (9601461) and its revive target (9601463).
+    // Corrupted Veilstone adds, Hard/Hell reward hearts (9601461/9601462) and their revive target (9601463).
     public static readonly int[] GolluxMobIds =
     {
         9390600, 9390601, 9390602,
         9390620, 9390621, 9390622, 9390623,
-        9601461, 9601463,
+        9601461, 9601462, 9601463,
     };
 
     // Normal-frame Chaos Root Abyss mobs (C1): Pierre, Von Bon, Crimson Queen, Vellum & summons/chests.
@@ -85,9 +85,9 @@ public static partial class Export
         [8800108] = 10_500_000_000L, // Chaos Zakum Arm 6 (10.5B)
         [8800109] = 10_500_000_000L, // Chaos Zakum Arm 7 (10.5B)
         [8800110] = 10_500_000_000L, // Chaos Zakum Arm 8 (10.5B)
-        [9390600] = 75_000_000_000L, // Hard Gollux P1 Jaw (75B; WZ stores Easy 50M)
-        [9390601] = 75_000_000_000L, // Hard Gollux P2 Eyes (75B; WZ stores Easy 50M)
-        [9390602] = 15_000_000_000L, // Hard Gollux P3 Jewel (15B; WZ stores Easy 10M)
+        [9390600] = 350_000_000_000L, // Hellux P1 Jaw (350B; WZ stores Easy 50M)
+        [9390601] = 350_000_000_000L, // Hellux P2 Eyes (350B; WZ stores Easy 50M)
+        [9390602] = 70_000_000_000L, // Hellux P3 Jewel (70B; WZ stores Easy 10M)
         [PrincessNoData.BossMob] = PrincessNoData.BossMaxHp, // Princess No Normal (500B Wiki; WZ stores 200B)
         [PinkBeanData.ThroneMob] = 1L,
         [PinkBeanData.SolomonMob] = PinkBeanData.SolomonMaxHp,
@@ -99,7 +99,7 @@ public static partial class Export
         [PinkBeanData.ChaosMiniBeanMob] = PinkBeanData.MiniBeanMaxHp,
     };
 
-    // Wiki-verified Hard Gollux level and PDR/MDR overrides (WZ 271 stores Easy Lv180, 10%).
+    // Wiki-verified Hellux level and PDR/MDR overrides (WZ 271 stores Easy Lv180, 10%).
     private static readonly Dictionary<int, (int Level, double Def, double MDef)> MobStatOverrides = new()
     {
         [9390600] = (190, 1.50, 1.50),

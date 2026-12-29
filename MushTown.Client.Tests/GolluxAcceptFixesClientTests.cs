@@ -88,12 +88,13 @@ public sealed class GolluxAcceptFixesClientTests
         CollectionAssert.Contains(seenLabels, "mob 9390621");
         CollectionAssert.Contains(seenLabels, "mob 9390622");
         CollectionAssert.Contains(seenLabels, "mob 9390623");
+        CollectionAssert.Contains(seenLabels, "mob 9601462");
         CollectionAssert.Contains(seenLabels, "gollux effect sheets");
         Assert.IsFalse(seenLabels.Any(l => l.Contains("hit", StringComparison.OrdinalIgnoreCase)), "unused AttackHits must not be preloaded");
 
-        // All 7 combat mob definitions are loaded and validated by the preloader steps (in --shot TestGame mode, TextureResources.Load skips GPU upload).
+        // All combat & reward mob definitions are loaded and validated by the preloader steps (in --shot TestGame mode, TextureResources.Load skips GPU upload).
         var mobData = (Dictionary<int, MobData>)typeof(MushTownGame).GetField("_mobData", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
-        foreach (int id in new[] { GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob, 9390620, 9390621, GolluxData.VeilstoneHardMob, 9390623 })
+        foreach (int id in new[] { GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob, 9390620, 9390621, 9390622, GolluxData.VeilstoneHardMob, GolluxData.RewardHeartMob })
             Assert.IsTrue(mobData.ContainsKey(id), $"mob {id} should be cached");
         var textures = typeof(MushTownGame).GetProperty("_textures", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(game)!;
         var contains = textures.GetType().GetMethod("ContainsKey")!;

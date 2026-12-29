@@ -85,12 +85,12 @@ public sealed class GolluxEntryTests
         Assert.AreEqual(Lobby, rewardOut.Tm);
         Assert.AreEqual("sp", rewardOut.Tn);
 
-        // Mobs: Hard overrides for 9390600..602 + Veilstone + Corrupted/Purified Heart
+        // Mobs: Hellux overrides for 9390600..602 + Veilstone + Corrupted/Purified Hearts
         foreach (var (mobId, level, hp, def) in new[]
         {
-            (9390600, 190, 75_000_000_000L, 1.50),
-            (9390601, 190, 75_000_000_000L, 1.50),
-            (9390602, 190, 15_000_000_000L, 1.50),
+            (9390600, 190, 350_000_000_000L, 1.50),
+            (9390601, 190, 350_000_000_000L, 1.50),
+            (9390602, 190, 70_000_000_000L, 1.50),
         })
         {
             var m = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(root, "mob", $"{mobId}.json")))!;
@@ -102,18 +102,18 @@ public sealed class GolluxEntryTests
                 Assert.IsTrue(File.Exists(Path.Combine(root, f.Image)), f.Image);
         }
 
-        foreach (int mobId in new[] { 9390620, 9390621, 9390622, 9390623, 9601461, 9601463 })
+        foreach (int mobId in new[] { 9390620, 9390621, 9390622, 9390623, 9601461, 9601462, 9601463 })
         {
             var m = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(root, "mob", $"{mobId}.json")))!;
             Assert.IsTrue(m.Actions.Count > 0, $"mob {mobId} actions");
             foreach (var f in m.Actions.SelectMany(a => a.Frames))
                 Assert.IsTrue(File.Exists(Path.Combine(root, f.Image)), f.Image);
         }
-        var heart = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(root, "mob", "9601461.json")))!;
+        var heart = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(root, "mob", "9601462.json")))!;
         CollectionAssert.Contains(heart.Revive, 9601463);
 
         // Client LoadMob must succeed for every Gollux mob (including 9390600/9390602 normalized hit -> hit1).
-        foreach (int mobId in new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623, 9601461, 9601463 })
+        foreach (int mobId in new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623, 9601461, 9601462, 9601463 })
         {
             var loaded = (MobData)TestGame.Call(game, "LoadMob", mobId)!;
             Assert.IsTrue(loaded.Actions.Any(a => a.Name == "hit1"), $"mob {mobId} missing normalized hit1");

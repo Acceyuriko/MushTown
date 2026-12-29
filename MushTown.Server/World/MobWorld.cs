@@ -239,7 +239,7 @@ public sealed partial class MobWorld
             var st = _assets.Mob(life.MobId);
             fresh.Add(Plant(_uids.NextMob(), life.MobId, map, life.X, life.Cy, st));
         }
-        // Gollux reward map (863010700): spawn the one-hit Corrupted Heart (9601461) on the center altar once per room.
+        // Gollux reward map (863010700): spawn the one-hit Corrupted Heart (9601462) on the center altar once per room.
         if (map == GolluxData.RewardMap && fresh.Count == 0)
         {
             var heartSt = _assets.Mob(GolluxData.RewardHeartMob);
@@ -1348,7 +1348,7 @@ public sealed partial class MobWorld
             }
         }
 
-        // Spawn Corrupted Veilstone Gamma (9390622) on alternating sides toward x=0.
+        // Spawn Corrupted Veilstone Delta (9390623) on alternating sides toward x=0.
         if (g.TickSpawn(ms) is { } spawnX)
         {
             var v = Plant(_uids.NextMob(), GolluxData.VeilstoneHardMob, g.Map, spawnX, GolluxData.GroundY, _assets.Mob(GolluxData.VeilstoneHardMob));
@@ -2551,7 +2551,7 @@ public sealed partial class MobWorld
         }
         if (m.MobId == GolluxData.RewardHeartMob)
         {
-            // Corrupted Heart (9601461): no grave, revive invincible purified heart (9601463) and burst Hard rewards.
+            // Corrupted Heart (9601462): no grave, revive invincible purified heart (9601463) and burst Hellux rewards.
             int reviveId = _assets.Mob(m.MobId).Revive is > 0 and var r ? r : GolluxData.RewardHeartDoneMob;
             var done = Plant(_uids.NextMob(), reviveId, m.Map, m.X, m.Y, _assets.Mob(reviveId));
             done.Speed = 0;

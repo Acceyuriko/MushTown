@@ -48,7 +48,7 @@ public sealed class BossPreloadCoverageTests
         CollectionAssert.IsSubsetOf(PrincessNoData.MobIds, BossPreloadCatalog.PrincessNo.MobIds);
         CollectionAssert.IsSubsetOf(PinkBeanData.MobIds, BossPreloadCatalog.ChaosPinkBean.MobIds);
         CollectionAssert.IsSubsetOf(
-            new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623 },
+            new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623, 9601462 },
             BossPreloadCatalog.Gollux.MobIds);
 
         // Every referenced asset file must exist on disk.

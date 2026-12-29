@@ -21,9 +21,9 @@ public class DropWiringTests
         foreach (string file in files)
         {
             var drop = System.Text.Json.JsonSerializer.Deserialize<DropData>(File.ReadAllText(file))!;
-            // Chaos Zakum (8800102), CRA bosses (8900003/8910000/8920006/8930000), Gollux reward heart (9601461),
+            // Chaos Zakum (8800102), CRA bosses (8900003/8910000/8920006/8930000), Gollux reward hearts (9601461/9601462),
             // Princess No (9450022), and Chaos Pink Bean (8820212) drop Power Elixirs per official/user rules.
-            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 || (item.Item == ItemData.PowerElixir && drop.MobId is not (8800102 or 8900003 or 8910000 or 8920006 or 8930000 or 9601461 or 9450022 or 8820212))), file);
+            Assert.IsFalse(drop.Items.Any(item => item.Item is 2000000 or 2000001 or 2000002 or 2000003 or 2000006 || (item.Item == ItemData.PowerElixir && drop.MobId is not (8800102 or 8900003 or 8910000 or 8920006 or 8930000 or 9601461 or 9601462 or 9450022 or 8820212))), file);
         }
     }
 

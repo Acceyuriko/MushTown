@@ -79,10 +79,10 @@ public sealed class GolluxAcceptFixesTests
         using var assets = new TempAssets();
         assets.AddMap(GolluxData.HeartMap);
         assets.AddMap(GolluxData.HeadMap, bossMobId: GolluxData.P1JawMob);
-        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMob(GolluxData.P1JawMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P2EyesMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P3JewelMob, 70_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 3_510_000L, def: 0.2, speed: 30);
 
         var world = new MobWorld(assets.Dir);
         world.EnterMap(GolluxData.HeadMap);

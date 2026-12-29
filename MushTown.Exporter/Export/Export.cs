@@ -204,7 +204,7 @@ public static partial class Export
 
     // Gollux data & art only (T-20261223102905): lobby 863010000 (out00 return portal + 4 NPCs),
     // head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700
-    // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601463,
+    // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601462 / 9601463,
     // BGM, and boss UI (bossenter_mob_16.png + bossparty.json Hard difficulty override).
     public static bool RunGollux(string outDir)
     {

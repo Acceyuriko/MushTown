@@ -40,7 +40,7 @@ internal static class BossPreloadCatalog
         MobIds: new[]
         {
             GolluxData.P1JawMob, GolluxData.P2EyesMob, GolluxData.P3JewelMob,
-            9390620, 9390621, GolluxData.VeilstoneHardMob, 9390623,
+            9390620, 9390621, 9390622, GolluxData.VeilstoneHardMob, GolluxData.RewardHeartMob,
         },
         EffectSheets: new[] { "gollux_bomb_icon", "gollux_bomb_hit", "gollux_reflect", "gollux_hardskin" },
         DebuffEffects: Array.Empty<string>(),

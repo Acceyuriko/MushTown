@@ -157,7 +157,7 @@ public partial class MushTownGame
         if (target == GolluxRewardMap)
         {
             _mapSession.Local?.ClearGolluxRoom();
-            _mapSession.Local?.ResetMap(GolluxRewardMap); // solo reuses one MobWorld; respawn 9601461 cleanly for each run
+            _mapSession.Local?.ResetMap(GolluxRewardMap); // solo reuses one MobWorld; respawn 9601462 cleanly for each run
             _localGolluxRewardTicket = true;
             _bossRoom = null;
             _talkNpc = 0; _talkQuest = 0; _talkReward = 0; _talkPage = 0;

@@ -1,6 +1,6 @@
 namespace MushTown.Shared;
 
-// Hard Gollux constants and dynamic stage rules (plans/2026-12-23-gollux.md & gollux-rulings-20261226.md).
+// Hellux (3-core Gollux) constants and dynamic stage rules (plans/2026-12-23-gollux.md & gollux-rulings-20261226.md).
 public static class GolluxData
 {
     public const int LobbyMap = 863010000;
@@ -8,11 +8,11 @@ public static class GolluxData
     public const int HeadMap = 863010600;
     public const int RewardMap = 863010700;
 
-    public const int P1JawMob = 9390600;         // 75B, Lv190, PDR/MDR 150%, hpTagColor=1
-    public const int P2EyesMob = 9390601;        // 75B, Lv190, PDR/MDR 150%, hpTagColor=3
-    public const int P3JewelMob = 9390602;       // 15B, Lv190, PDR/MDR 150%, hpTagColor=4
-    public const int VeilstoneHardMob = 9390622; // Corrupted Veilstone Gamma (HP 2.51M, speed=-80, PDR/MDR=20%)
-    public const int RewardHeartMob = 9601461;   // Gollux's Corrupted Heart (10M HP, fixedDamage=10M, revive=9601463)
+    public const int P1JawMob = 9390600;         // 350B, Lv190, PDR/MDR 150%, hpTagColor=1
+    public const int P2EyesMob = 9390601;        // 350B, Lv190, PDR/MDR 150%, hpTagColor=3
+    public const int P3JewelMob = 9390602;       // 70B, Lv190, PDR/MDR 150%, hpTagColor=4
+    public const int VeilstoneHardMob = 9390623; // Corrupted Veilstone Delta (HP 3.51M, PDR/MDR=20%; name kept for compatibility)
+    public const int RewardHeartMob = 9601462;   // Gollux's Corrupted Heart (Hellux 3-core, revive=9601463)
     public const int RewardHeartDoneMob = 9601463; // Purified heart revive target (invincible=1)
     public const int LuciaNpc = 9390123;         // Lobby coin-exchange shopkeeper
     public const int RewardHeartX = 92;          // Center of altar foothold (-7,74)->(192,74) on 863010700

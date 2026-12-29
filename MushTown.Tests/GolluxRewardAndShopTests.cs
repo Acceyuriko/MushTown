@@ -33,7 +33,7 @@ public class GolluxRewardAndShopTests
         Assert.AreEqual("sp", out00.Tn);
         Assert.IsFalse(out00.Return);
 
-        var heart = LoadJson<MobData>(Path.Combine(assets, "mob", "9601461.json"));
+        var heart = LoadJson<MobData>(Path.Combine(assets, "mob", "9601462.json"));
         Assert.AreEqual(10_000_000L, heart.MaxHp);
         Assert.AreEqual(10_000_000L, heart.FixedDamage);
         Assert.IsTrue(heart.HideHp);
@@ -74,18 +74,18 @@ public class GolluxRewardAndShopTests
     }
 
     [TestMethod]
-    public void DropTable_9601461And9601463_MatchHardWikiAndDbSpec()
+    public void DropTable_9601462And9601463_MatchHelluxWikiAndDbSpec()
     {
         string dropsDir = Path.Combine(RepoRoot(), "drops");
-        var heartDrop = LoadJson<DropData>(Path.Combine(dropsDir, "9601461.json"));
+        var heartDrop = LoadJson<DropData>(Path.Combine(dropsDir, "9601462.json"));
         Assert.AreEqual(0, heartDrop.MesoMin);
         Assert.AreEqual(0, heartDrop.MesoMax);
 
         var coinRow = heartDrop.Items.Single(i => i.Item == ItemData.GolluxCoin);
         Assert.AreEqual(1.0, coinRow.Chance, 1e-9);
         Assert.AreEqual(1, coinRow.Count);
-        Assert.AreEqual(15, coinRow.Times);
-        Assert.AreEqual(20, coinRow.TimesMax);
+        Assert.AreEqual(25, coinRow.Times);
+        Assert.AreEqual(30, coinRow.TimesMax);
         Assert.IsTrue(coinRow.PerPlayer);
 
         // No pendants, no cubes, no souls
@@ -95,18 +95,20 @@ public class GolluxRewardAndShopTests
         Assert.AreEqual(0.01, heartDrop.Items.Single(i => i.Item == 1032220).Chance, 1e-9);
         Assert.AreEqual(0.01, heartDrop.Items.Single(i => i.Item == 1032221).Chance, 1e-9);
         Assert.AreEqual(0.01, heartDrop.Items.Single(i => i.Item == 1032222).Chance, 1e-9);
+        Assert.AreEqual(0.01, heartDrop.Items.Single(i => i.Item == 1032223).Chance, 1e-9);
         Assert.AreEqual(0.10, heartDrop.Items.Single(i => i.Item == 1132243).Chance, 1e-9);
         Assert.AreEqual(0.06, heartDrop.Items.Single(i => i.Item == 1132244).Chance, 1e-9);
         Assert.AreEqual(0.04, heartDrop.Items.Single(i => i.Item == 1132245).Chance, 1e-9);
+        Assert.AreEqual(0.02, heartDrop.Items.Single(i => i.Item == 1132246).Chance, 1e-9);
         Assert.AreEqual(1.0, heartDrop.Items.Single(i => i.Item == 2000005).Chance, 1e-9);
         Assert.AreEqual(1.0, heartDrop.Items.Single(i => i.Item == 2433103).Chance, 1e-9);
 
-        // Two players get independent 15..20 coin rolls (30..40 total) and no 0-meso drop.
+        // Two players get independent 25..30 coin rolls (50..60 total) and no 0-meso drop.
         var table = new DropTable(heartDrop);
         var payouts = table.Roll(new Random(42), jobs: new[] { StatTables.FirePoisonMage, StatTables.FirePoisonMage });
         Assert.IsFalse(payouts.Any(p => p.kind == DropKind.Mesos));
         int coins = payouts.Count(p => p.kind == DropKind.Item && p.id == ItemData.GolluxCoin);
-        Assert.IsTrue(coins is >= 30 and <= 40, $"expected 30..40 coins for 2 players, got {coins}");
+        Assert.IsTrue(coins is >= 50 and <= 60, $"expected 50..60 coins for 2 players, got {coins}");
 
         var doneDrop = LoadJson<DropData>(Path.Combine(dropsDir, "9601463.json"));
         Assert.AreEqual(0, doneDrop.MesoMax);
@@ -160,7 +162,7 @@ public class GolluxRewardAndShopTests
     [TestMethod]
     public void RewardMap_OneHitFixedDamage_RevivesInvincibleHeartAndDropsRewards()
     {
-        // At explicit 10x DropRate, Gollux Coin follows generic dropFactor (15..20 x 10 = 150..200).
+        // At explicit 10x DropRate, Gollux Coin follows generic dropFactor (25..30 x 10 = 250..300).
         var world = new MobWorld(Path.Combine(RepoRoot(), "assets"), new WorldRates(10, 10, 10));
         world.EnterMap(GolluxData.RewardMap);
 
@@ -168,7 +170,7 @@ public class GolluxRewardAndShopTests
         var heart = spawned.Single(m => m.Mob == GolluxData.RewardHeartMob);
         Assert.AreEqual(10_000_000L, heart.MaxHp);
 
-        // Even a weak swing kills 9601461 in 1 hit via FixedDamage=10M.
+        // Even a weak swing kills 9601462 in 1 hit via FixedDamage=10M.
         var hits = world.Strike(GolluxData.RewardMap, heart.X, heart.Y, true, new Random(7), WeakBuild(), attacker: 1);
         Assert.AreEqual(1, hits.Count);
         Assert.AreEqual(10_000_000L, hits[0].Damage);
@@ -180,7 +182,7 @@ public class GolluxRewardAndShopTests
 
         var drops = world.DropsOn(GolluxData.RewardMap);
         int coinDrops = drops.Count(d => d.Kind == DropKind.Item && d.Id == ItemData.GolluxCoin);
-        Assert.IsTrue(coinDrops is >= 150 and <= 200, $"expected 150..200 coin drops at 10x drop rate, got {coinDrops}");
+        Assert.IsTrue(coinDrops is >= 250 and <= 300, $"expected 250..300 coin drops at 10x drop rate, got {coinDrops}");
         Assert.IsTrue(drops.Any(d => d.Id == 2000005));
         Assert.IsTrue(drops.Any(d => d.Id == 2433103));
         Assert.IsFalse(drops.Any(d => d.Kind == DropKind.Mesos));

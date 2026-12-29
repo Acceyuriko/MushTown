@@ -224,14 +224,14 @@ public partial class MushTownGame
                     string bag = _items[id].Slot != null ? "equip" : id == ItemData.GolluxCoin ? "etc" : "use";
                     ApplyDropSpawn(uid++, startX + i * 42f, 234f, GolluxData.RewardHeartX, GolluxData.RewardHeartY - 120f, bag, DropKind.Item, id, 1, 0, animate: false);
                 }
-                _golluxShotLabel = "Shattered Heart -> 9601463 (invincible=1) | Hard Drops: 4310288 x15-20, Earrings 1%, Belts 10/6/4%, Elixir, Medal";
+                _golluxShotLabel = "Shattered Heart -> 9601463 (invincible=1) | Hellux Drops: 4310288 x25-30, Earrings 1% (+Sup), Belts 10/6/4/2%, Elixir, Medal";
             }
             else
             {
                 var heart = LoadMob(GolluxData.RewardHeartMob);
                 ApplySpawnFull(9101, GolluxData.RewardHeartMob, GolluxData.RewardHeartX, GolluxData.RewardHeartY, heart.MaxHp, heart.MaxHp, false, "", 0);
                 if (_mobs.TryGetValue(9101, out var ha)) { ha.FadeIn = false; ha.FadeAlpha = 1f; }
-                _golluxShotLabel = "Gollux Reward (863010700): Corrupted Heart 9601461 (10M HP, fixedDamage=10M = 1-hit)";
+                _golluxShotLabel = "Gollux Reward (863010700): Corrupted Heart 9601462 (Hellux 3-core)";
             }
             _mover.X = -150;
             _mover.Y = 234;

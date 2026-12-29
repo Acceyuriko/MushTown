@@ -20,10 +20,10 @@ public sealed class GolluxFightTests
             ]
             """;
         assets.AddMap(Head, fhJson: fhJson, bossMobId: GolluxData.P1JawMob);
-        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMob(GolluxData.P1JawMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P2EyesMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P3JewelMob, 70_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 3_510_000L, def: 0.2, speed: 30);
         return assets;
     }
 
@@ -123,8 +123,8 @@ public sealed class GolluxFightTests
         world.Tick(16, players);
         var g = world.GolluxOf(Head)!;
 
-        // Drive MobWorld ticks until 5 real 9390622 Veilstones spawn and walk to x=0.
-        // At speed=20 px/s from x=+-835..853, each takes ~42s, spawning every 6s.
+        // Drive MobWorld ticks until 5 real 9390623 Veilstones spawn and walk to x=0.
+        // At speed=30 px/s from x=+-835..853, each takes ~28s, spawning every 6s.
         var fixedHurts = new List<FixedHurtEvent>();
         var leaves = new List<BossLeaveEvent>();
         for (int i = 0; i < 400 && g.Phase is >= 1 and <= 3; i++)

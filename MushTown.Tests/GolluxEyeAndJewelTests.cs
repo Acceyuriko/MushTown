@@ -11,7 +11,7 @@ public sealed class GolluxEyeAndJewelTests
     private static MobData CreateP2Data() => new()
     {
         MobId = GolluxData.P2EyesMob,
-        MaxHp = 75_000_000_000L,
+        MaxHp = 350_000_000_000L,
         Def = 1.5,
         Speed = 200,
         Attacks = new()
@@ -32,7 +32,7 @@ public sealed class GolluxEyeAndJewelTests
     private static MobData CreateP3Data() => new()
     {
         MobId = GolluxData.P3JewelMob,
-        MaxHp = 15_000_000_000L,
+        MaxHp = 70_000_000_000L,
         Def = 1.5,
         Speed = 200,
         Touch = 8500,
@@ -62,7 +62,7 @@ public sealed class GolluxEyeAndJewelTests
             (2, Head, -120, GolluxData.P2PlatformY), // inside bombInfo (-220..220)
             (3, Head, 400, GolluxData.P2PlatformY),  // outside bombInfo
         };
-        var start = ai.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 16, p);
+        var start = ai.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 16, p);
         Assert.AreEqual("skill2", start.StartedAction!.Value.Action);
         Assert.AreEqual(GolluxData.BombTimeMs, start.Bombs[0].LeftMs, "WZ 171/7 time=3s overrides old 10s text");
         Assert.IsTrue(start.Hits.Any(h => h.Owner == 1 && h.Pct == 0 && h.Status == PlayerStatus.Reverse && h.IgnoreResist && h.IgnoreShield && h.StatusMs == GolluxData.BombTimeMs),
@@ -71,12 +71,12 @@ public sealed class GolluxEyeAndJewelTests
         Assert.AreEqual(20_000, ai.BombCooldownLeft);
 
         // Next tick after afterDelay triggers Poison Gas (attack2)
-        var gas = ai.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 1000, p);
+        var gas = ai.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 1000, p);
         Assert.AreEqual("attack2", gas.StartedAction!.Value.Action);
         Assert.IsFalse(ai.PoisonGasQueued);
 
         // At t=3000ms (2000ms more), BOTH Poison Gas (900ms -> 30% + KB on p1,p2) AND Reverse Bomb (3000ms -> 99% + 2s Stun on p1,p2) fire!
-        var boom = ai.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 2000, p);
+        var boom = ai.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 2000, p);
         var bombHits = boom.Hits.Where(h => h.Pct == 99).ToList();
         var gasHits = boom.Hits.Where(h => h.Pct == 30).ToList();
         Assert.AreEqual(2, gasHits.Count, "Poison Gas hits p1 & p2 for 30%");
@@ -100,7 +100,7 @@ public sealed class GolluxEyeAndJewelTests
         var platformPlayer = new List<(int id, int map, float x, float y)> { (1, Head, -280, GolluxData.P2PlatformY) };
 
         // 145/26 Reflect triggers after HP drops >= 5% (HPDeltaR=5)
-        var refRes = ai.Tick(Head, 10, 0, 62, 70_000_000_000L, 75_000_000_000L, 16, platformPlayer);
+        var refRes = ai.Tick(Head, 10, 0, 62, 330_000_000_000L, 350_000_000_000L, 16, platformPlayer);
         Assert.IsTrue(refRes.ReflectActivated);
         Assert.AreEqual("skill1", refRes.StartedAction!.Value.Action);
         Assert.AreEqual(30_000, ai.ReflectCooldownLeft);
@@ -109,7 +109,7 @@ public sealed class GolluxEyeAndJewelTests
         var warns = new List<AreaWarningEvent>();
         ai.ForceStartAttack(10, 2, false, warns);
         Assert.AreEqual(9, warns.Count);
-        var expHit = ai.Tick(Head, 10, 0, 62, 70_000_000_000L, 75_000_000_000L, 1200,
+        var expHit = ai.Tick(Head, 10, 0, 62, 330_000_000_000L, 350_000_000_000L, 1200,
             new List<(int, int, float, float)> { (1, Head, warns[0].X, GolluxData.GroundY) });
         Assert.AreEqual(1, expHit.Hits.Count);
         Assert.AreEqual(50, expHit.Hits[0].Pct);
@@ -117,7 +117,7 @@ public sealed class GolluxEyeAndJewelTests
         // Upper Right Hand (attack 5, oneWay=+1) flips range from -530..-90 to +90..+530.
         var ai2 = new GolluxEyeAi(CreateP2Data(), CreateSkills());
         ai2.ForceStartAttack(10, 5, facingRight: true);
-        var handRes = ai2.Tick(Head, 10, 0, 62, 70_000_000_000L, 75_000_000_000L, 1290,
+        var handRes = ai2.Tick(Head, 10, 0, 62, 330_000_000_000L, 350_000_000_000L, 1290,
             new List<(int, int, float, float)> { (1, Head, 300, -350), (2, Head, -300, -350) });
         Assert.AreEqual(1, handRes.Hits.Count);
         Assert.AreEqual(1, handRes.Hits[0].Owner);
@@ -126,9 +126,9 @@ public sealed class GolluxEyeAndJewelTests
         // attack 0: full-map WZ range (-1000..1000) and attackAfter=540ms
         var ai3 = new GolluxEyeAi(CreateP2Data(), CreateSkills());
         ai3.ForceStartAttack(10, 0, facingRight: false);
-        Assert.AreEqual(0, ai3.Tick(Head, 10, 0, 62, 70_000_000_000L, 75_000_000_000L, 539,
+        Assert.AreEqual(0, ai3.Tick(Head, 10, 0, 62, 330_000_000_000L, 350_000_000_000L, 539,
             new List<(int, int, float, float)> { (1, Head, -950, 62), (2, Head, 950, 62) }).Hits.Count);
-        var swHit = ai3.Tick(Head, 10, 0, 62, 70_000_000_000L, 75_000_000_000L, 1,
+        var swHit = ai3.Tick(Head, 10, 0, 62, 330_000_000_000L, 350_000_000_000L, 1,
             new List<(int, int, float, float)> { (1, Head, -950, 62), (2, Head, 950, 62) });
         Assert.AreEqual(2, swHit.Hits.Count);
         Assert.IsTrue(swHit.Hits.All(h => h.Pct == 30 && h.KnockDir != 0));
@@ -137,7 +137,7 @@ public sealed class GolluxEyeAndJewelTests
         var onlyAttack3 = new MobData
         {
             MobId = GolluxData.P2EyesMob,
-            MaxHp = 75_000_000_000L,
+            MaxHp = 350_000_000_000L,
             Def = 1.5,
             Speed = 200,
             Attacks = new() { CreateP2Data().Attacks![3] },
@@ -145,16 +145,16 @@ public sealed class GolluxEyeAndJewelTests
         var ai4 = new GolluxEyeAi(onlyAttack3, CreateSkills());
         ai4.TryPlantBombForTest(Head, 99, 99_000, out _); // bypass bomb skill
         var airOnly = new List<(int, int, float, float)> { (1, Head, -280, GolluxData.P2PlatformY) };
-        Assert.IsNull(ai4.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 16, airOnly).StartedAction,
+        Assert.IsNull(ai4.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 16, airOnly).StartedAction,
             "Ground Shaker must not trigger when no player stands on ground");
         var ai5 = new GolluxEyeAi(onlyAttack3, CreateSkills());
         // Verify Ground Shaker fires once a player IS on the ground (after skills on cooldown).
         var groundShakerReady = new List<(int, int, float, float)> { (1, Head, -280, GolluxData.GroundY) };
-        var skTick = ai5.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 16, groundShakerReady); // fires bomb first
+        var skTick = ai5.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 16, groundShakerReady); // fires bomb first
         Assert.AreEqual("skill2", skTick.StartedAction!.Value.Action);
-        var gasSkip = ai5.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 1000, groundShakerReady);
+        var gasSkip = ai5.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 1000, groundShakerReady);
         Assert.IsNull(gasSkip.StartedAction); // attack 1 not in onlyAttack3
-        var gs = ai5.Tick(Head, 10, 0, 62, 75_000_000_000L, 75_000_000_000L, 16, groundShakerReady);
+        var gs = ai5.Tick(Head, 10, 0, 62, 350_000_000_000L, 350_000_000_000L, 16, groundShakerReady);
         Assert.AreEqual("attack4", gs.StartedAction!.Value.Action);
     }
 
@@ -165,27 +165,27 @@ public sealed class GolluxEyeAndJewelTests
         var topPlayer = new List<(int id, int map, float x, float y)> { (1, Head, -100, GolluxData.P3PlatformY) };
 
         // Above 10% HP: weak shockwave fires (PADamage=8500, no fixDamR), HardSkin OFF.
-        var start = ai.Tick(Head, 20, 0, 62, 15_000_000_000L, 15_000_000_000L, 16, topPlayer);
+        var start = ai.Tick(Head, 20, 0, 62, 70_000_000_000L, 70_000_000_000L, 16, topPlayer);
         Assert.IsFalse(start.HardSkinActivated);
         Assert.AreEqual("attack1", start.StartedAction!.Value.Action);
-        var hit = ai.Tick(Head, 20, 0, 62, 15_000_000_000L, 15_000_000_000L, 360, topPlayer);
+        var hit = ai.Tick(Head, 20, 0, 62, 70_000_000_000L, 70_000_000_000L, 360, topPlayer);
         Assert.AreEqual(1, hit.Hits.Count);
         Assert.AreEqual(0, hit.Hits[0].Pct);
         Assert.AreEqual(8500, hit.Hits[0].FlatDamage);
 
         // At 10% HP while attack1 ActiveCast is still playing: HardSkin activates silently without interrupting attack1.
-        var hsDuringCast = ai.Tick(Head, 20, 0, 62, 1_500_000_000L, 15_000_000_000L, 16, topPlayer, hadHardSkin: false);
+        var hsDuringCast = ai.Tick(Head, 20, 0, 62, 7_000_000_000L, 70_000_000_000L, 16, topPlayer, hadHardSkin: false);
         Assert.IsTrue(hsDuringCast.HardSkinActivated);
         Assert.IsNull(hsDuringCast.StartedAction, "must not interrupt active attack1 with skill1");
 
         // After attack1 finishes and cooldown resets, first activation (hadHardSkin: false) emits skill1.
-        ai.Tick(Head, 20, 0, 62, 1_500_000_000L, 15_000_000_000L, 400, topPlayer, hadHardSkin: false);
-        var hs = ai.Tick(Head, 20, 0, 62, 1_500_000_000L, 15_000_000_000L, 1000, topPlayer, hadHardSkin: false);
+        ai.Tick(Head, 20, 0, 62, 7_000_000_000L, 70_000_000_000L, 400, topPlayer, hadHardSkin: false);
+        var hs = ai.Tick(Head, 20, 0, 62, 7_000_000_000L, 70_000_000_000L, 1000, topPlayer, hadHardSkin: false);
         Assert.IsTrue(hs.HardSkinActivated);
         Assert.AreEqual("skill1", hs.StartedAction!.Value.Action);
 
         // Refresh while already active (hadHardSkin: true) must NOT re-emit skill1.
-        var refresh = ai.Tick(Head, 20, 0, 62, 1_500_000_000L, 15_000_000_000L, 1000, topPlayer, hadHardSkin: true);
+        var refresh = ai.Tick(Head, 20, 0, 62, 7_000_000_000L, 70_000_000_000L, 1000, topPlayer, hadHardSkin: true);
         Assert.IsTrue(refresh.HardSkinActivated);
         Assert.IsNull(refresh.StartedAction);
     }
@@ -198,7 +198,7 @@ public sealed class GolluxEyeAndJewelTests
         assets.AddMob(GolluxData.P1JawMob, 1000L, def: 0);
         assets.AddMob(GolluxData.P2EyesMob, 1000L, def: 0);
         assets.AddMob(GolluxData.P3JewelMob, 1000L, def: 0);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 1000L, def: 0, speed: 20);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 1000L, def: 0, speed: 30);
         var skills = CreateSkills();
         File.WriteAllText(Path.Combine(assets.Dir, "mobskill.json"), System.Text.Json.JsonSerializer.Serialize(skills));
 

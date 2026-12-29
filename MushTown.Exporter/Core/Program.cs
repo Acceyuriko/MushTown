@@ -11,7 +11,7 @@ using MushTown.Exporter;
 //   spinebake [id|all]                       bake ClassSelect rigs to assets/spine/
 //   spineboss [id|all|scan] [OutDir]         export one 2.1 Boss rig, the BossSpineIds set, or scan every mob rig
 //   cra      [OutDir]                        export CRA lobby/5 battle maps, 14 mobs (finalmaxHP), 3 reactors, Bgm29/Mob SFX, MobSkills, and boss UI
-//   gollux   [OutDir]                        export Gollux lobby/head/reward maps, mobs 9390600..602/620..623/9601461/9601463, BGM, and boss UI
+//   gollux   [OutDir]                        export Gollux lobby/head/reward maps, mobs 9390600..602/620..623/9601461/9601462/9601463, BGM, and boss UI
 //   zakum    [OutDir]                        export Chaos Zakum map 280030000, body/arms/summons, and assets/mobskill.json
 //   uipng    [Category] <node-path> <out.png>   save one canvas as png
 //   export   [DataDir] [OutDir]               export map + character assets
@@ -30,8 +30,9 @@ using MushTown.Exporter;
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
 //   gollux (or export) - T-20261223102910 exports Gollux accessory sets 315..318 (assets/set/315..318.json) and populates SetId on the 16 Gollux accessory item defs (including flat incMHP/incMMP and display-only Freeze 10241).
+//   gollux (or export) - Hellux 3-core update adds reward heart 9601462 and overrides 9390600..602 HP to 350B/350B/70B (9601461 retained).
 //   gollux (or export) - T-20261223102909 remaps reward map 863010700 out00 -> lobby 863010000:sp, exports mob FixedDamage/Invincible (9601461/9601463), Gollux Coin 4310288, and the 16 Gollux accessories (Cracked/Solid/Reinforced/Superior).
-//   gollux (or export) - T-20261223102905 adds Gollux lobby 863010000 (out00 return portal), head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700 (raw data/art only), mobs 9390600..602/9390620..623/9601461/9601463, bossenter_mob_16.png, and Hard difficulty override in bossparty.json.
+//   gollux (or export) - T-20261223102905 adds Gollux lobby 863010000 (out00 return portal), head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700 (raw data/art only), mobs 9390600..602/9390620..623/9601461/9601462/9601463, bossenter_mob_16.png, and Hard difficulty override in bossparty.json.
 //   export  - T-20261225233937 adds 100 Shoes, 100 Gloves, and 95 Accessories (5 pure 1x1 without ItemEff deferred: 1012901/1012900/1022340/1022396/1022395), lists move-effect items 1082588/1082581/1032324, and extends ItemEff fallback (with string z lookup) to Accessory\. Run the full export.
 //   export  - T-20261225233936 adds 100 royal/new-release Tops and 100 Bottoms (preserving existing 89/69 items; WZ price NX*10,000 cur > old, else 30M). Run the full export.
 //   export  - T-20261225233935 adds 99 royal/Master Label capes (50M; 30 real Character/Cape + 69 ItemEff; 1103966 deferred with no art) and renames TryAddItemEff with secondary link resolution. Run the full export.

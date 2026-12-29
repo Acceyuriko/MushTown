@@ -11,7 +11,7 @@ public sealed class GolluxJawAiTests
     private static MobData CreateP1Data() => new()
     {
         MobId = GolluxData.P1JawMob,
-        MaxHp = 75_000_000_000L,
+        MaxHp = 350_000_000_000L,
         Def = 1.5,
         Speed = 200,
         Attacks = new()
@@ -177,10 +177,10 @@ public sealed class GolluxJawAiTests
     {
         using var assets = new TempAssets();
         assets.AddMap(Head, bossMobId: GolluxData.P1JawMob);
-        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMob(GolluxData.P1JawMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P2EyesMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P3JewelMob, 70_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 3_510_000L, def: 0.2, speed: 30);
         // Write full 9390600 attacks + mobskill 188/3 into temp assets so MobWorld loads real JSON.
         string mobPath = Path.Combine(assets.Dir, "mob", $"{GolluxData.P1JawMob}.json");
         File.WriteAllText(mobPath, System.Text.Json.JsonSerializer.Serialize(CreateP1Data()));

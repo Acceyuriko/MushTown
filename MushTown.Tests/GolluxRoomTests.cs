@@ -31,10 +31,10 @@ public sealed class GolluxRoomTests
         assets.AddMap(Lobby);
         assets.AddMap(Heart);
         assets.AddMap(Head, bossMobId: GolluxData.P1JawMob);
-        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMob(GolluxData.P1JawMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P2EyesMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P3JewelMob, 70_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 3_510_000L, def: 0.2, speed: 30);
         assets.AddMap(GolluxData.RewardMap);
         assets.AddMob(GolluxData.RewardHeartMob, 10_000_000L, def: 0);
     }
@@ -474,10 +474,10 @@ public sealed class GolluxRoomTests
         assets.AddMap(Lobby);
         assets.AddMap(Head, bossMobId: GolluxData.P1JawMob);
         assets.AddMap(GolluxData.RewardMap);
-        assets.AddMob(GolluxData.P1JawMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P2EyesMob, 75_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.P3JewelMob, 15_000_000_000L, def: 1.5);
-        assets.AddMob(GolluxData.VeilstoneHardMob, 2_510_000L, def: 0.2, speed: 20);
+        assets.AddMob(GolluxData.P1JawMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P2EyesMob, 350_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.P3JewelMob, 70_000_000_000L, def: 1.5);
+        assets.AddMob(GolluxData.VeilstoneHardMob, 3_510_000L, def: 0.2, speed: 30);
         assets.AddMob(GolluxData.RewardHeartMob, 10_000_000L, def: 0);
 
         using var server = new GameServer(_ => { }, assets.Dir, 0);
