@@ -78,6 +78,7 @@ public sealed partial class MobWorld
         f.BodyUid = 0;
         f.BodyStage = 0;
         f.BodyReflectLeftMs = 0;
+        f.BodyAnimLockMs = 0;
         f.BodyTeleportLeftMs = 0;
 
         foreach (int uid in f.StatueUids.Values.ToList())
@@ -89,10 +90,7 @@ public sealed partial class MobWorld
         if (f.ThroneUid != 0 && LiveByUid(f.ThroneUid) is { } throne) RemoveFightMob(throne);
         f.ThroneUid = 0;
 
-        foreach (int hUid in f.ActiveHazardUids.ToList())
-            Events.Raise(new HazardClearEvent(hUid, f.Map));
-        f.ActiveHazardUids.Clear();
-        f.GreenMists.Clear();
+        ClearPinkBeanMists(f);
 
         ClearHazards(f.Map);
         ClearHazards(PinkBeanData.BanishMap);
@@ -148,7 +146,9 @@ public sealed partial class MobWorld
         f.BodyUid = 0;
         f.PendingAttacks.Clear();
         f.BodyReflectLeftMs = 0;
+        f.BodyAnimLockMs = 0;
         f.BodyTeleportLeftMs = 0;
+        ClearPinkBeanMists(f); // Clear lingering Ariel 131/4 green mists when transitioning to ground body.
 
         int clamped = Math.Clamp(stage, 1, PinkBeanData.BodyPhaseHps.Length);
         var st = _assets.Mob(PinkBeanData.BodyMob);
@@ -334,28 +334,30 @@ public sealed partial class MobWorld
         }
     }
 
-    public int CastThroneSummonMiniBeans(PinkBeanFight f, Mob throne)
+    public int CastThroneSummonMiniBeans(PinkBeanFight f, Mob throne, List<(int id, int map, float x, float y)>? battlePlayers = null)
     {
         f.ThroneSummonCdMs = PinkBeanData.ThroneSummonIntervalMs;
         SetPinkBeanAction(throne, "skill3");
         int canSpawn = Math.Min(PinkBeanData.ThroneMiniBeanCount, PinkBeanData.ThroneMiniBeanMaxAlive - f.MiniBeanUids.Count);
         if (canSpawn <= 0) return 0;
+        var players = battlePlayers ?? Players.Snapshot().Concat(_tickPlayers).Where(p => p.map == f.Map && !Players.IsDead(p.id)).DistinctBy(p => p.id).ToList();
         var st = _assets.Mob(PinkBeanData.ThroneMiniBeanMob);
         int spawned = 0;
         for (int i = 0; i < canSpawn; i++)
         {
             float ox = -240f + i * 96f + f.Rng.Next(-16, 17);
             float sx = Math.Clamp(throne.X + ox, PinkBeanData.BattleLeftX + 60, PinkBeanData.BattleRightX - 60);
+            bool faceRight = players.Count > 0 && players.OrderBy(p => Math.Abs(p.x - sx)).First().x >= sx;
             var mb = Plant(_uids.NextMob(), PinkBeanData.ThroneMiniBeanMob, f.Map, sx, PinkBeanData.BattleGroundY, st);
             mb.MaxHp = PinkBeanData.ThroneMiniBeanMaxHp;
             mb.Hp = PinkBeanData.ThroneMiniBeanMaxHp;
             mb.Rooted = true;
             mb.Harmless = true;
-            mb.FacingRight = false;
+            mb.FacingRight = faceRight;
             f.MiniBeanUids.Add(mb.Uid);
             f.MiniBeanActionCds[mb.Uid] = PinkBeanData.MiniBeanStartCdMs;
             AddMob(mb);
-            FightSpawn(mb, facingRight: false, firstAction: "fly");
+            FightSpawn(mb, facingRight: faceRight, firstAction: "fly");
             spawned++;
         }
         return spawned;
@@ -370,33 +372,14 @@ public sealed partial class MobWorld
         List<(int id, int map, float x, float y)> roomPlayers,
         List<Move> moves)
     {
-        // Bind check at top: clear in-flight A3 (clearAreaWarningOnBind=1) and freeze scheduling/teleport/pending hits.
+        // Bind check at top: clear in-flight A3 (clearAreaWarningOnBind=1) and freeze scheduling/anim lock/teleport/pending hits.
         if (body.Statuses.Has(MobStatusKind.Bind))
         {
             f.ClearPendingA3(body.Uid);
             return;
         }
 
-        // Complete pending S6 teleport (170/8).
-        if (f.BodyTeleportLeftMs > 0)
-        {
-            f.BodyTeleportLeftMs = Math.Max(0, f.BodyTeleportLeftMs - ms);
-            if (f.BodyTeleportLeftMs == 0)
-            {
-                body.X = Math.Clamp(f.BodyTeleportTargetX, PinkBeanData.BattleLeftX + 60, PinkBeanData.BattleRightX - 60);
-                body.Y = PinkBeanData.BattleGroundY;
-                if (battlePlayers.Count > 0)
-                {
-                    var nearest = battlePlayers.OrderBy(p => Math.Abs(p.x - body.X)).First();
-                    body.FacingRight = nearest.x > body.X;
-                }
-                SetPinkBeanAction(body, "skillAfter6");
-                moves.Add(new Move(body.Uid, f.Map, body.X, body.Y, body.FacingRight));
-            }
-            return;
-        }
-
-        // Advance body's pending attacks (A1..A4).
+        // Advance body's pending attacks (A1..A4) even while animation lock is running (e.g. A3 hits at 4250ms > 2400ms lock).
         for (int i = f.PendingAttacks.Count - 1; i >= 0; i--)
         {
             var p = f.PendingAttacks[i];
@@ -407,6 +390,27 @@ public sealed partial class MobWorld
             ResolvePinkBeanBodyPending(f, p, battlePlayers);
         }
 
+        // Complete pending S6 teleport (170/8) while animation lock holds movement until skillAfter6 completes.
+        if (f.BodyTeleportLeftMs > 0)
+        {
+            f.BodyTeleportLeftMs = Math.Max(0, f.BodyTeleportLeftMs - ms);
+            if (f.BodyTeleportLeftMs == 0)
+            {
+                body.X = Math.Clamp(f.BodyTeleportTargetX, PinkBeanData.BattleLeftX + 60, PinkBeanData.BattleRightX - 60);
+                body.Y = PinkBeanData.BattleGroundY;
+                if (battlePlayers.Count > 0)
+                {
+                    var nearest = battlePlayers.OrderBy(p => Math.Abs(p.x - body.X)).First();
+                    body.FacingRight = nearest.x >= body.X;
+                }
+                SetPinkBeanAction(body, "skillAfter6");
+                moves.Add(new Move(body.Uid, f.Map, body.X, body.Y, body.FacingRight));
+            }
+        }
+
+        if (f.BodyAnimLockMs > 0)
+            f.BodyAnimLockMs = Math.Max(0, f.BodyAnimLockMs - ms);
+
         f.BodyActionCdMs = Math.Max(0, f.BodyActionCdMs - ms);
         f.BodyA4CdMs = Math.Max(0, f.BodyA4CdMs - ms);
         f.BodyS1CdMs = Math.Max(0, f.BodyS1CdMs - ms);
@@ -416,12 +420,15 @@ public sealed partial class MobWorld
         f.BodyS6CdMs = Math.Max(0, f.BodyS6CdMs - ms);
         f.BodyS7CdMs = Math.Max(0, f.BodyS7CdMs - ms);
 
-        // Chase nearest player horizontally while no attack/skill is in flight.
-        bool busy = f.PendingAttacks.Any(p => p.SourceUid == body.Uid);
+        // Lock movement & new casts while animation is still playing (prevents sliding/moonwalk mid-swing).
+        if (f.BodyAnimLockMs > 0 || f.BodyTeleportLeftMs > 0) return;
+
+        // Chase nearest player horizontally while no attack/skill animation or pending non-A3 hit is in flight.
+        bool busy = f.PendingAttacks.Any(p => p.SourceUid == body.Uid && p.Action != "attack3");
+        var nearestTarget = battlePlayers.OrderBy(p => Math.Abs(p.x - body.X)).First();
         if (!busy)
         {
-            var target = battlePlayers.OrderBy(p => Math.Abs(p.x - body.X)).First();
-            float dx = target.x - body.X;
+            float dx = nearestTarget.x - body.X;
             if (Math.Abs(dx) > 40f)
             {
                 bool right = dx > 0f;
@@ -432,7 +439,10 @@ public sealed partial class MobWorld
             }
         }
 
-        if (busy || f.BodyActionCdMs > 0) return;
+        if (f.PendingAttacks.Any(p => p.SourceUid == body.Uid) || f.BodyActionCdMs > 0) return;
+
+        // Always face nearest player BEFORE starting any attack or skill (fixes backwards casting).
+        body.FacingRight = nearestTarget.x >= body.X;
 
         int hpPct = body.MaxHp > 0 ? (int)(body.Hp * 100L / body.MaxHp) : 100;
 
@@ -440,7 +450,7 @@ public sealed partial class MobWorld
         if (hpPct <= PinkBeanData.BodyS1HpPct && f.BodyS1CdMs <= 0 && f.ChaosMiniBeanUids.Count < PinkBeanData.ChaosMiniBeanMaxAlive)
         {
             f.BodyActionCdMs = PinkBeanData.BodyAttackCdMs;
-            CastBodySummonChaosMiniBeans(f, body);
+            CastBodySummonChaosMiniBeans(f, body, battlePlayers);
             return;
         }
         // S3 (133/13): HP <= 80%, CD 60s -> Zombify 60s (-50% potion efficiency).
@@ -448,18 +458,19 @@ public sealed partial class MobWorld
         {
             f.BodyS3CdMs = PinkBeanData.BodyS3IntervalMs;
             f.BodyActionCdMs = PinkBeanData.BodyAttackCdMs;
+            f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs("skill3");
             SetPinkBeanAction(body, "skill3");
             foreach (var pl in battlePlayers)
                 if (!Players.IsInvincible(pl.id))
                     Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffZombify, PinkBeanData.ZombifyPotionPct, PinkBeanData.BodyS3ZombifyMs, body.X, Owner: pl.id));
             return;
         }
-        // S4 (132/12): Reflect 10s + Reverse 10s (CD 30s).
+        // S4 (132/12): Reverse 10s (CD 30s). No WZ 145 reflect on ground body 8820212.
         if (f.BodyS4CdMs <= 0)
         {
             f.BodyS4CdMs = PinkBeanData.BodyS4IntervalMs;
             f.BodyActionCdMs = PinkBeanData.BodyAttackCdMs;
-            ActivateBodyReflect(f, body, battlePlayers, roomPlayers);
+            ActivateBodyS4Reverse(f, body, battlePlayers);
             return;
         }
         // S5 (128/30): Seduce 4s (CD 180s).
@@ -467,17 +478,19 @@ public sealed partial class MobWorld
         {
             f.BodyS5CdMs = PinkBeanData.BodyS5IntervalMs;
             f.BodyActionCdMs = PinkBeanData.BodyAttackCdMs;
+            f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs("skill5");
             SetPinkBeanAction(body, "skill5");
             foreach (var pl in battlePlayers)
                 if (!Players.IsInvincible(pl.id))
                     Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffSeduce, 0, PinkBeanData.BodyS5SeduceMs, body.X, Owner: pl.id));
             return;
         }
-        // S6 (170/8): Teleport (skill6 600ms -> skillAfter6).
+        // S6 (170/8): Teleport (skill6 600ms -> skillAfter6 1680ms).
         if (f.BodyS6CdMs <= 0)
         {
             f.BodyS6CdMs = PinkBeanData.BodyS6IntervalMs;
             f.BodyActionCdMs = PinkBeanData.BodyAttackCdMs;
+            f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs("skill6");
             var target = battlePlayers[f.Rng.Next(battlePlayers.Count)];
             f.BodyTeleportLeftMs = PinkBeanData.BodyS6DelayMs;
             f.BodyTeleportTargetX = target.x;
@@ -489,6 +502,7 @@ public sealed partial class MobWorld
         {
             f.BodyS7CdMs = PinkBeanData.BodyS7IntervalMs;
             f.BodyActionCdMs = PinkBeanData.BodyAttackCdMs;
+            f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs("skill7");
             SetPinkBeanAction(body, "skill7");
             foreach (var pl in battlePlayers)
                 if (!Players.IsInvincible(pl.id))
@@ -509,44 +523,44 @@ public sealed partial class MobWorld
         ScheduleBodyAttack(f, body, pick);
     }
 
-    public int CastBodySummonChaosMiniBeans(PinkBeanFight f, Mob body)
+    public int CastBodySummonChaosMiniBeans(PinkBeanFight f, Mob body, List<(int id, int map, float x, float y)>? battlePlayers = null)
     {
         f.BodyS1CdMs = PinkBeanData.BodyS1IntervalMs;
+        f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs("skill1");
         SetPinkBeanAction(body, "skill1");
         int canSpawn = Math.Min(PinkBeanData.ChaosMiniBeanCount, PinkBeanData.ChaosMiniBeanMaxAlive - f.ChaosMiniBeanUids.Count);
         if (canSpawn <= 0) return 0;
+        var players = battlePlayers ?? Players.Snapshot().Concat(_tickPlayers).Where(p => p.map == f.Map && !Players.IsDead(p.id)).DistinctBy(p => p.id).ToList();
         var st = _assets.Mob(PinkBeanData.ChaosMiniBeanMob);
         int spawned = 0;
         for (int i = 0; i < canSpawn; i++)
         {
             float ox = -330f + i * 60f + f.Rng.Next(-14, 15);
             float sx = Math.Clamp(body.X + ox, PinkBeanData.BattleLeftX + 60, PinkBeanData.BattleRightX - 60);
+            bool faceRight = players.Count > 0 && players.OrderBy(p => Math.Abs(p.x - sx)).First().x >= sx;
             var cmb = Plant(_uids.NextMob(), PinkBeanData.ChaosMiniBeanMob, f.Map, sx, PinkBeanData.BattleGroundY, st);
             cmb.MaxHp = PinkBeanData.MiniBeanMaxHp;
             cmb.Hp = PinkBeanData.MiniBeanMaxHp;
             cmb.Rooted = true;
             cmb.Harmless = true;
-            cmb.FacingRight = body.FacingRight;
+            cmb.FacingRight = faceRight;
             f.ChaosMiniBeanUids.Add(cmb.Uid);
             f.MiniBeanActionCds[cmb.Uid] = PinkBeanData.MiniBeanStartCdMs;
             AddMob(cmb);
-            FightSpawn(cmb, facingRight: body.FacingRight, firstAction: "fly");
+            FightSpawn(cmb, facingRight: faceRight, firstAction: "fly");
             spawned++;
         }
         return spawned;
     }
 
-    public void ActivateBodyReflect(
+    // S4 (132/12): Reverse 10s (no WZ 145 reflect on ground body 8820212).
+    public void ActivateBodyS4Reverse(
         PinkBeanFight f,
         Mob body,
-        List<(int id, int map, float x, float y)> battlePlayers,
-        List<(int id, int map, float x, float y)> roomPlayers)
+        List<(int id, int map, float x, float y)> battlePlayers)
     {
+        f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs("skill4");
         SetPinkBeanAction(body, "skill4");
-        f.BodyReflectLeftMs = PinkBeanData.BodyS4ReflectDurationMs;
-        body.Statuses.Add(MobStatusKind.Reflect, PinkBeanData.BodyS4ReflectDamagePct, PinkBeanData.BodyS4ReflectDurationMs);
-        f.RecomputeBossFlags();
-        RaisePinkBeanRoomState(f.Map, roomPlayers);
         foreach (var pl in battlePlayers)
             if (!Players.IsInvincible(pl.id))
                 Events.Raise(new FixedHurtEvent(f.Map, 0, Owner: pl.id, Status: PlayerStatus.Reverse, StatusMs: PinkBeanData.BodyS4ReverseMs));
@@ -555,6 +569,7 @@ public sealed partial class MobWorld
     public PinkBeanFight.PendingAttack ScheduleBodyAttack(PinkBeanFight f, Mob body, int actionNum)
     {
         string action = $"attack{actionNum}";
+        f.BodyAnimLockMs = PinkBeanData.BodyAnimLockMs(action);
         SetPinkBeanAction(body, action);
         var pending = new PinkBeanFight.PendingAttack
         {
@@ -705,17 +720,23 @@ public sealed partial class MobWorld
             }
         }
 
-        if (skCd <= 0 && sid is PinkBeanData.RexMob or PinkBeanData.HuginMob or PinkBeanData.MuninMob)
+        if (skCd <= 0 && sid == PinkBeanData.RexMob)
         {
+            // Rex S1: 132/2 Reverse 15s (no WZ 145 reflect on Rex).
+            f.StatueSkillCds[sid] = PinkBeanData.StatueSkillCdMs;
+            f.StatueActionCds[sid] = PinkBeanData.StatueAttackCdMs;
+            SetPinkBeanAction(statue, "skill1");
+            foreach (var pl in battlePlayers)
+                if (!Players.IsInvincible(pl.id))
+                    Events.Raise(new FixedHurtEvent(f.Map, 0, Owner: pl.id, Status: PlayerStatus.Reverse, StatusMs: PinkBeanData.ReverseMs));
+            return;
+        }
+        if (skCd <= 0 && sid is PinkBeanData.HuginMob or PinkBeanData.MuninMob or PinkBeanData.ArielMob)
+        {
+            // Hugin (145/15, 145/10), Munin (145/15), and Ariel (145/13) Reflect.
             f.StatueSkillCds[sid] = PinkBeanData.StatueSkillCdMs;
             f.StatueActionCds[sid] = PinkBeanData.StatueAttackCdMs;
             ActivateStatueReflect(f, statue, roomPlayers);
-            if (sid == PinkBeanData.RexMob)
-            {
-                foreach (var pl in battlePlayers)
-                    if (!Players.IsInvincible(pl.id))
-                        Events.Raise(new FixedHurtEvent(f.Map, 0, Owner: pl.id, Status: PlayerStatus.Reverse, StatusMs: PinkBeanData.ReverseMs));
-            }
             return;
         }
 
@@ -825,10 +846,8 @@ public sealed partial class MobWorld
                 else if (action == "attack2")
                     Events.Raise(new FixedHurtEvent(f.Map, PinkBeanData.StatueAttack2Pct, Owner: playerId, Status: PlayerStatus.Blind, StatusMs: PinkBeanData.BlindMs));
                 else
-                {
-                    Events.Raise(new FixedHurtEvent(f.Map, PinkBeanData.StatueAttack3Pct, Owner: playerId));
-                    Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffWeakness, 0, PinkBeanData.WeaknessMs, PinkBeanData.StatueSpawnX, Owner: playerId));
-                }
+                    // Rex A3: WZ 125/9 Poison (aligned with plans/2026-12-28-pink-bean.md).
+                    Events.Raise(new FixedHurtEvent(f.Map, PinkBeanData.StatueAttack3Pct, Owner: playerId, Status: PlayerStatus.Poison, StatusMs: Fighter.PoisonMs));
                 break;
 
             case PinkBeanData.HuginMob:
@@ -902,6 +921,14 @@ public sealed partial class MobWorld
         return healed;
     }
 
+    private void ClearPinkBeanMists(PinkBeanFight f)
+    {
+        foreach (int hUid in f.ActiveHazardUids.ToList())
+            Events.Raise(new HazardClearEvent(hUid, f.Map));
+        f.ActiveHazardUids.Clear();
+        f.GreenMists.Clear();
+    }
+
     public PinkBeanFight.GreenMist SpawnArielGreenMist(PinkBeanFight f)
     {
         var mist = new PinkBeanFight.GreenMist
@@ -972,8 +999,9 @@ public sealed partial class MobWorld
             f.MiniBeanActionCds[uid] = cd;
             if (cd > 0 || f.PendingAttacks.Any(p => p.SourceUid == uid)) continue;
 
-            bool near = battlePlayers.Any(p => Math.Abs(p.x - mb.X) <= 400);
-            if (!near) continue;
+            var near = battlePlayers.Where(p => Math.Abs(p.x - mb.X) <= 400).OrderBy(p => Math.Abs(p.x - mb.X)).ToList();
+            if (near.Count == 0) continue;
+            mb.FacingRight = near[0].x >= mb.X;
             f.MiniBeanActionCds[uid] = PinkBeanData.MiniBeanAttackCdMs;
             string action = f.Rng.Next(2) == 0 ? "attack1" : "attack2";
             SetPinkBeanAction(mb, action);

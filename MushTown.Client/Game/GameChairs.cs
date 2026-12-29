@@ -101,12 +101,8 @@ public partial class MushTownGame
 
     private void ChairBodyOffset(int chairId, out int dx, out int dy)
     {
-        if (chairId != 0 && _chairs.TryGetValue(chairId, out var chair))
-        {
-            dx = chair.BodyRelMoveX;
-            dy = chair.BodyRelMoveY;
-            return;
-        }
+        // Verified pixel-by-pixel (.dsh/tickets/.tmp/all-chairs-compare.png): adding chair.BodyRelMoveX/Y
+        // on top of feet offset misaligns sit poses. Keep exported JSON fields intact for export tests.
         dx = 0;
         dy = 0;
     }

@@ -71,6 +71,7 @@ public sealed class PinkBeanFight
     public int BodyS6CdMs { get; internal set; } = PinkBeanData.BodyS6IntervalMs;
     public int BodyS7CdMs { get; internal set; } = PinkBeanData.BodyS7IntervalMs / 3;
     public int BodyReflectLeftMs { get; internal set; }
+    public int BodyAnimLockMs { get; internal set; }
     public int BodyTeleportLeftMs { get; internal set; }
     public float BodyTeleportTargetX { get; internal set; }
 

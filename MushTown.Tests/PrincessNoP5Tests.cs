@@ -59,10 +59,10 @@ public sealed class PrincessNoP5Tests
             Assert.IsTrue(File.Exists(Path.Combine(assets, "item", $"{row.Item}.png")), $"missing item/{row.Item}.png");
         }
 
-        // 2-player room at 10x drop rate: crystal stays 1 per player (2 total) at 40.5M each; chair scales up.
+        // 2-player room at 10x drop rate: crystal scales to 10 per player (20 total) at 40.5M each; chair scales up.
         var drops = new DropTable(table).Roll(new Random(1), dropFactor: 10.0, jobs: new[] { 212, 212 });
         var rolledCrystals = drops.Where(d => d.id == ItemData.WeeklyPowerCrystal).ToList();
-        Assert.AreEqual(2, rolledCrystals.Count, "SplitPrice crystal must be 1 per player even at 10x drop rate");
+        Assert.AreEqual(20, rolledCrystals.Count, "SplitPrice crystal scales with 10x drop rate (10 per player)");
         Assert.IsTrue(rolledCrystals.All(d => d.amount == 40_500_000L));
 
         // Piece 2630594 (Times 5..8, 100%) scales with 10x drop rate -> >= 50 drops.

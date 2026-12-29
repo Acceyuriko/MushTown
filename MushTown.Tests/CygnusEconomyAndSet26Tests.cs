@@ -44,18 +44,18 @@ public class CygnusEconomyAndSet26Tests
         // Must NOT include Dream Stone 4021019, Cubes, Souls, or Scrolls.
         Assert.IsFalse(drop.Items.Any(i => i.Item is 4021019 or 2431711 or 2710028 or 2710029 or 2710030 or 2049400 or 2049401));
 
-        // Rate multiplier 10x multiplies normal drops, while SplitPrice crystal stays strictly 1x per player!
+        // Rate multiplier 10x multiplies normal drops and SplitPrice crystals (while still splitting price per player).
         var rollTable = new DropTable(drop);
         var solo10x = rollTable.Roll(new Random(42), 1m, 10.0, new List<int> { StatTables.FirePoisonMage });
         var crystals = solo10x.Where(r => r.kind == DropKind.Item && r.id == CygnusData.CrystalId).ToList();
-        Assert.AreEqual(1, crystals.Count, "SplitPrice crystal must stay 1x even at 10x drop rate");
-        Assert.AreEqual(CygnusData.CrystalPriceHeroic, crystals[0].amount);
+        Assert.AreEqual(10, crystals.Count, "SplitPrice crystal scales with 10x drop rate");
+        Assert.IsTrue(crystals.All(c => c.amount == CygnusData.CrystalPriceHeroic));
         Assert.AreEqual(60, solo10x.Count(r => r.kind == DropKind.Item && r.id == CygnusData.MedalOfHonorId), "non-crystal guaranteed drops scale with 10x rate");
 
-        // Duo 10x drops 1 crystal per player (split price).
+        // Duo 10x drops 10 crystals per player (split price).
         var duo10x = rollTable.Roll(new Random(42), 1m, 10.0, new List<int> { StatTables.FirePoisonMage, StatTables.FirePoisonMage });
         var duoCrystals = duo10x.Where(r => r.kind == DropKind.Item && r.id == CygnusData.CrystalId).ToList();
-        Assert.AreEqual(2, duoCrystals.Count);
+        Assert.AreEqual(20, duoCrystals.Count);
         Assert.IsTrue(duoCrystals.All(c => c.amount == CygnusData.CrystalPriceHeroic / 2));
 
         // Exported item files for crystal & circlet exist.

@@ -55,10 +55,10 @@ public sealed class PinkBeanDropsAndSetsTests
         CheckRow(PinkBeanData.ChaosHatId, 0.2);
         CheckRow(PinkBeanData.ChaosSuitId, 0.2);
 
-        // At 10x drop rate: crystal stays 1 per party member; non-crystal items scale.
+        // At 10x drop rate: crystal scales with drop rate (10 per player) while keeping split price.
         var rolled = table.Roll(new Random(42), mesoFactor: 1m, dropFactor: 10.0, jobs: new[] { StatTables.FirePoisonMage, StatTables.FirePoisonMage });
         int crystals = rolled.Count(d => d.id == PinkBeanData.DailyCrystalId);
-        Assert.AreEqual(2, crystals, "crystal SplitPrice > 0 must stay 1x per party member even at 10x rate");
+        Assert.AreEqual(20, crystals, "crystal SplitPrice > 0 scales with 10x drop rate (10 per player)");
         int cups = rolled.Count(d => d.id == PinkBeanData.PinkHolyCupId);
         Assert.IsTrue(cups >= 6, $"non-crystal 60% item at 10x should roll >= 6x (got {cups})");
     }

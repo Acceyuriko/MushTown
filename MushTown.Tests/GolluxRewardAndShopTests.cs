@@ -192,13 +192,13 @@ public class GolluxRewardAndShopTests
     }
 
     [TestMethod]
-    public void EnergyCrystal_SplitPriceExemptFromDropMultiplier_At10x()
+    public void EnergyCrystal_SplitPriceScalesWithDropMultiplier_At10x()
     {
         var zakumDrop = LoadJson<DropData>(Path.Combine(RepoRoot(), "drops", "8800102.json"));
         var table = new DropTable(zakumDrop);
         var payouts = table.Roll(new Random(7), dropFactor: 10, jobs: new[] { StatTables.FirePoisonMage, StatTables.FirePoisonMage });
         int crystals = payouts.Count(p => p.kind == DropKind.Item && p.id == 4001928);
-        Assert.AreEqual(2, crystals, "SplitPrice > 0 crystals must drop exactly 1 per player even at 10x drop rate");
+        Assert.AreEqual(20, crystals, "SplitPrice > 0 crystals scale with 10x drop rate (10 per player)");
     }
 
     [TestMethod]

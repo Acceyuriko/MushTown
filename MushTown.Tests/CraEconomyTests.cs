@@ -50,11 +50,11 @@ public class CraEconomyTests
             Assert.AreEqual(crystalPrice, crystalRow.SplitPrice, $"wrong Heroic crystal price for mob {mobId}");
 
             var rollTable = new DropTable(table);
-            // At 10x drop rate: crystal MUST still be 1 per player with exact source price; normal items multiply!
+            // At 10x drop rate: crystal scales with drop rate (10 per player) while keeping exact source split price.
             var solo10x = rollTable.Roll(new Random(42), 1m, 10.0, soloJobs);
             var soloCrystals = solo10x.Where(p => p.kind == DropKind.Item && p.id == ItemData.WeeklyPowerCrystal).ToList();
-            Assert.AreEqual(1, soloCrystals.Count, $"{mobId} solo 10x must drop exactly 1 crystal");
-            Assert.AreEqual(crystalPrice, soloCrystals[0].amount, $"{mobId} crystal sell price mismatch");
+            Assert.AreEqual(10, soloCrystals.Count, $"{mobId} solo 10x must drop 10 crystals");
+            Assert.IsTrue(soloCrystals.All(c => c.amount == crystalPrice), $"{mobId} crystal sell price mismatch");
 
             int twisted = solo10x.Count(p => p.kind == DropKind.Item && p.id == 4021031);
             Assert.AreEqual(10, twisted, $"{mobId} Twisted Time must multiply to 10x under 10x drop rate");
@@ -63,7 +63,7 @@ public class CraEconomyTests
 
             var duo10x = rollTable.Roll(new Random(42), 1m, 10.0, duoJobs);
             var duoCrystals = duo10x.Where(p => p.kind == DropKind.Item && p.id == ItemData.WeeklyPowerCrystal).ToList();
-            Assert.AreEqual(2, duoCrystals.Count, $"{mobId} duo 10x must drop 1 crystal per player (2 total)");
+            Assert.AreEqual(20, duoCrystals.Count, $"{mobId} duo 10x must drop 10 crystals per player (20 total)");
             Assert.IsTrue(duoCrystals.All(c => c.amount == crystalPrice / 2));
         }
 

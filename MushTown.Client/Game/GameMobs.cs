@@ -768,7 +768,7 @@ public partial class MushTownGame
                     m.SetAction("die1");
                 else if (m.Spine != null || (!m.Data.Boss && m.Action is not ("attack1" or "skill1"))) // non-Spine bosses flinch only on bind/death
                     m.SetAction("hit1");
-                if (hpLeft == 0) PlaySfx(m.Mob == PrincessNoData.BossMob ? "pno_die" : SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
+                if (hpLeft == 0) PlaySfx(m.Mob == PrincessNoData.BossMob ? "pno_die" : PinkBeanData.DieSfxKey(m.Mob) ?? SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
                 else if (skill != 0) PlaySkillSfx("hit");
                 else PlaySfx("hit");
             }
@@ -891,6 +891,8 @@ public partial class MushTownGame
         m.SetAction(e.Action);
         if (m.Mob == PrincessNoData.BossMob && PrincessNoData.ActionSfxKey(e.Action) is { Length: > 0 } pnoSfx)
             PlaySfx(pnoSfx);
+        else if (PinkBeanData.ActionSfxKey(m.Mob, e.Action) is { Length: > 0 } cpbSfx)
+            PlaySfx(cpbSfx);
         if (m.Data.AttackEffects?.FirstOrDefault(w => w.Name == e.Action) is { } eff && eff.Frames.Count > 0)
         {
             foreach (var f in eff.Frames) LoadTexture(f.Image);
@@ -981,6 +983,7 @@ public partial class MushTownGame
         m.StillMoves = x == m.ToX && y == m.ToY ? m.StillMoves + 1 : 0;
         SyncBound(uid, m, LocalDotSkills(uid)); // a bind (or its end) also shows on this Move: the local world has no events for it
         if (m.Bound || m.Action == "transform") return; // a bound or transforming boss must never slide (no moonwalk)
+        if (m.Mob == PinkBeanData.BodyMob && m.Action != m.Idle && m.Action != "move" && m.Action is not ("skill6" or "skillAfter6")) return; // 8820212 must never drift while locked in an attack/skill pose
         m.MoveTo(x, y, _network.Client is { Connected: true } && m.Action is not ("attack9" or "skillAfter7" or "skill4" or "skillAfter4" or "skill6" or "skillAfter6") ? MobWorld.TickMs : 0); // Zakum dive, Princess No and Pink Bean teleport snap immediately instead of sliding
         if (m.Action != m.Idle && m.Action != "move") return; // a playing action owns the pose
         m.FacingRight = facingRight;

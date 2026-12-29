@@ -178,6 +178,54 @@ public static class PinkBeanData
         _ => 0,
     };
 
+    // Exact animation durations from assets/mob/8820212.json so ground body locks movement/chasing during attacks & skills.
+    // Note: A3 animation lock is 2400ms while its warning/hit PendingAttack settles at 4250ms.
+    public static int BodyAnimLockMs(string action) => action switch
+    {
+        "attack1" => 1_800,
+        "attack2" => 2_880,
+        "attack3" => 2_400,
+        "attack4" => 2_520,
+        "skill1" => 2_280,
+        "skill3" => 2_880,
+        "skill4" => 4_770,
+        "skill5" => 6_120,
+        "skill6" => 2_280, // 600ms telegraph + 1680ms skillAfter6
+        "skill7" => 4_200,
+        _ => 0,
+    };
+
+    // Maps Chaos Pink Bean mobs & actions to the 16 exported cpb_* SFX keys in SoundKey.Sfx.
+    public static string? ActionSfxKey(int mobId, string action) => mobId switch
+    {
+        BodyMob => action switch
+        {
+            "attack1" => "cpb_body_atk1",
+            "attack2" => "cpb_body_atk2",
+            "attack3" => "cpb_body_atk3",
+            "attack4" => "cpb_body_atk4",
+            _ => null,
+        },
+        SolomonMob when action.StartsWith("attack", StringComparison.Ordinal) => "cpb_solomon_atk",
+        RexMob when action.StartsWith("attack", StringComparison.Ordinal) || action == "skill1" => "cpb_rex_atk",
+        HuginMob when action.StartsWith("attack", StringComparison.Ordinal) || action.StartsWith("skill", StringComparison.Ordinal) => "cpb_hugin_atk",
+        MuninMob when action.StartsWith("attack", StringComparison.Ordinal) || action.StartsWith("skill", StringComparison.Ordinal) => "cpb_munin_atk",
+        ArielMob when action.StartsWith("attack", StringComparison.Ordinal) || action.StartsWith("skill", StringComparison.Ordinal) => "cpb_ariel_atk",
+        _ => null,
+    };
+
+    public static string? DieSfxKey(int mobId) => mobId switch
+    {
+        ThroneMob => "cpb_throne_die",
+        BodyMob => "cpb_body_die",
+        SolomonMob => "cpb_solomon_die",
+        RexMob => "cpb_rex_die",
+        HuginMob => "cpb_hugin_die",
+        MuninMob => "cpb_munin_die",
+        ArielMob => "cpb_ariel_die",
+        _ => null,
+    };
+
     // Picks attackCount unique column centers from [start .. start+areaCount-1] around anchorX.
     public static int[] PickColumnXs(int anchorX, int start, int areaCount, int attackCount, int colWidth, Random rng)
     {

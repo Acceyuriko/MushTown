@@ -302,7 +302,7 @@ public sealed class PinkBeanFightTests
     }
 
     [TestMethod]
-    public void BodyS1_Summons12x8820107_S4ActivatesReflect_AndHealUsesAttackerMinusOne()
+    public void BodyS1_Summons12x8820107_S4ReverseNoReflect_AndHealUsesAttackerMinusOne()
     {
         var (world, fight, _) = NewFight();
         var solomon = world.FindMob(fight.StatueUids[PinkBeanData.SolomonMob])!;
@@ -312,10 +312,11 @@ public sealed class PinkBeanFightTests
         Assert.AreEqual(-1, strikes[0].attacker, "heal Hit sync must pass attacker: -1 to avoid stray '0' on solo id=0");
 
         var body = world.SpawnPinkBeanBody(fight, stage: 2, PinkBeanData.StatueSpawnX, PinkBeanData.BattleGroundY, facingRight: false);
-        int spawned = world.CastBodySummonChaosMiniBeans(fight, body);
+        int spawned = world.CastBodySummonChaosMiniBeans(fight, body, [(1, PinkBeanData.BattleMap, 600, PinkBeanData.BattleGroundY)]);
         Assert.AreEqual(PinkBeanData.ChaosMiniBeanCount, spawned);
         Assert.AreEqual(12, fight.ChaosMiniBeanUids.Count);
         Assert.IsTrue(fight.ChaosMiniBeanUids.All(uid => world.FindMob(uid)!.MobId == PinkBeanData.ChaosMiniBeanMob));
+        Assert.IsTrue(fight.ChaosMiniBeanUids.All(uid => world.FindMob(uid)!.FacingRight), "mini beans must face nearest player (right)");
 
         // Kill one 8820107: removed cleanly with no grave and no drop.
         int firstUid = fight.ChaosMiniBeanUids[0];
@@ -323,17 +324,129 @@ public sealed class PinkBeanFightTests
         Assert.AreEqual(11, fight.ChaosMiniBeanUids.Count);
         Assert.AreEqual(0, world.DropsOn(PinkBeanData.BattleMap).Count);
 
-        // S4 Reflect 10s + Reverse 10s.
-        world.Events.Take<BossStateEvent>();
+        // S4 Reverse 10s ONLY (no WZ 145 reflect on ground body 8820212).
         world.Events.Take<FixedHurtEvent>();
-        world.ActivateBodyReflect(fight, body, [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)], [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)]);
-        Assert.IsTrue(body.Statuses.Has(MobStatusKind.Reflect));
-        Assert.AreNotEqual(0, fight.BossFlags & PinkBeanData.FlagReflectBody);
+        world.ActivateBodyS4Reverse(fight, body, [(1, PinkBeanData.BattleMap, 0, PinkBeanData.BattleGroundY)]);
+        Assert.IsFalse(body.Statuses.Has(MobStatusKind.Reflect), "ground body 8820212 S4 must NOT apply Reflect");
+        Assert.AreEqual(0, fight.BossFlags & PinkBeanData.FlagReflectBody);
         Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Status == PlayerStatus.Reverse && h.StatusMs == PinkBeanData.BodyS4ReverseMs));
 
-        // EndPinkBeanFight cleans 8820212, all 8820107, and reflect flag.
+        // EndPinkBeanFight cleans 8820212 and all 8820107.
         world.EndPinkBeanFight(fight, failed: true);
         Assert.AreEqual(0, world.MobsOn(PinkBeanData.BattleMap).Count);
+    }
+
+    [TestMethod]
+    public void BodyAnimLock_BlocksChaseAndRecast_TurnsBeforeCast_AndA3ResolvesAfterLock()
+    {
+        var (world, fight, _) = NewFight(seed: 5);
+        var body = world.SpawnPinkBeanBody(fight, stage: 1, 0, PinkBeanData.BattleGroundY, facingRight: false);
+
+        // Move lock check: scheduling A3 locks movement for 2400ms, yet A3 hit settles at 4250ms.
+        var pending = world.ScheduleBodyAttack(fight, body, 3);
+        Assert.AreEqual(2400, fight.BodyAnimLockMs);
+        float startX = body.X;
+        world.Tick(1500, [(1, PinkBeanData.BattleMap, 500, PinkBeanData.BattleGroundY)]);
+        Assert.AreEqual(startX, body.X, "body must NOT slide/chase while BodyAnimLockMs > 0");
+        Assert.AreEqual(900, fight.BodyAnimLockMs);
+
+        // After lock ends (2400ms), A3 pending hit still fires at 4250ms.
+        world.Events.Take<FixedHurtEvent>();
+        world.Tick(3000, [(1, PinkBeanData.BattleMap, pending.ColumnXs[0], PinkBeanData.BattleGroundY)]);
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Pct == PinkBeanData.BodyA3Pct));
+
+        // Turn before casting: clear prior tick's in-flight attack and place player within the 40px chase deadzone
+        // so ONLY the pre-cast facing update flips FacingRight from false -> true.
+        body.X = 480;
+        body.FacingRight = false;
+        fight.PendingAttacks.Clear();
+        fight.BodyAnimLockMs = 0;
+        fight.BodyActionCdMs = 0;
+        fight.BodyS1CdMs = 999_999;
+        fight.BodyS3CdMs = 999_999;
+        fight.BodyS4CdMs = 999_999;
+        fight.BodyS5CdMs = 999_999;
+        fight.BodyS6CdMs = 999_999;
+        fight.BodyS7CdMs = 999_999;
+        fight.BodyA4CdMs = 999_999;
+        world.Events.Take<MobActionEvent>();
+        world.Tick(50, [(1, PinkBeanData.BattleMap, 500, PinkBeanData.BattleGroundY)]);
+        Assert.IsTrue(body.FacingRight, "ground body must turn toward nearest player BEFORE casting");
+        Assert.IsTrue(fight.BodyAnimLockMs > 0, "new cast must set BodyAnimLockMs");
+        Assert.IsTrue(world.Events.Take<MobActionEvent>().Any(e => e.Uid == body.Uid && e.Facing == 1), "cast MobActionEvent must carry updated Facing=1");
+    }
+
+    [TestMethod]
+    public void RexA3_InflictsPoison_ArielReflects_RexDoesNot_AndTransitionClearsGreenMist()
+    {
+        var (world, fight, _) = NewFight();
+        var rex = world.FindMob(fight.StatueUids[PinkBeanData.RexMob])!;
+        var ariel = world.FindMob(fight.StatueUids[PinkBeanData.ArielMob])!;
+
+        // Rex A3 inflicts Poison (WZ 125/9), not Weakness.
+        fight.PendingAttacks.Add(new PinkBeanFight.PendingAttack
+        {
+            SourceUid = rex.Uid,
+            SourceMobId = PinkBeanData.RexMob,
+            Action = "attack3",
+            DelayMs = 100,
+            OriginX = (int)rex.X,
+            OriginY = (int)rex.Y,
+        });
+        world.Events.Take<FixedHurtEvent>();
+        world.Events.Take<PlayerDebuffEvent>();
+        world.Tick(200, [(1, PinkBeanData.BattleMap, 200, PinkBeanData.BattleGroundY)]);
+        Assert.IsTrue(world.Events.Take<FixedHurtEvent>().Any(h => h.Status == PlayerStatus.Poison));
+        Assert.IsFalse(world.Events.Take<PlayerDebuffEvent>().Any(d => d.Kind == Net.DebuffWeakness));
+
+        // Rex S1 gives Reverse ONLY (no Reflect); Ariel S2 triggers Reflect (145/13).
+        fight.StatueSkillCds[PinkBeanData.RexMob] = 0;
+        fight.StatueSkillCds[PinkBeanData.ArielMob] = 0;
+        fight.ArielHealCdMs = 999_999;
+        fight.ArielMistCdMs = 999_999;
+        fight.ArielPullCdMs = 999_999;
+        fight.PendingAttacks.Clear();
+        world.Tick(100, [(1, PinkBeanData.BattleMap, 200, PinkBeanData.BattleGroundY)]);
+        Assert.IsFalse(rex.Statuses.Has(MobStatusKind.Reflect), "Rex must NOT gain Reflect");
+        Assert.IsTrue(ariel.Statuses.Has(MobStatusKind.Reflect), "Ariel must gain 145/13 Reflect");
+        Assert.AreNotEqual(0, fight.BossFlags & PinkBeanData.FlagReflectAriel);
+
+        // Transitioning to ground body 8820212 clears lingering Ariel green mists.
+        var mist = world.SpawnArielGreenMist(fight);
+        Assert.IsTrue(mist.HazardUids.Count > 0);
+        world.Events.Take<HazardClearEvent>();
+        world.SpawnPinkBeanBody(fight, stage: 1, PinkBeanData.StatueSpawnX, PinkBeanData.BattleGroundY, facingRight: false);
+        Assert.AreEqual(0, fight.GreenMists.Count);
+        var clears = world.Events.Take<HazardClearEvent>();
+        Assert.IsTrue(mist.HazardUids.All(uid => clears.Any(c => c.Uid == uid)));
+    }
+
+    [TestMethod]
+    public void All16CpbSfxKeys_AreMappedAndRegisteredInSoundKey()
+    {
+        var expected = SoundKey.Sfx.Where(k => k.StartsWith("cpb_", StringComparison.Ordinal)).ToHashSet();
+        Assert.AreEqual(16, expected.Count, "expected exactly 16 cpb_* SFX keys in SoundKey.Sfx");
+
+        var mapped = new HashSet<string?>
+        {
+            PinkBeanData.DieSfxKey(PinkBeanData.ThroneMob),
+            PinkBeanData.DieSfxKey(PinkBeanData.BodyMob),
+            PinkBeanData.ActionSfxKey(PinkBeanData.BodyMob, "attack1"),
+            PinkBeanData.ActionSfxKey(PinkBeanData.BodyMob, "attack2"),
+            PinkBeanData.ActionSfxKey(PinkBeanData.BodyMob, "attack3"),
+            PinkBeanData.ActionSfxKey(PinkBeanData.BodyMob, "attack4"),
+            PinkBeanData.ActionSfxKey(PinkBeanData.SolomonMob, "attack1"),
+            PinkBeanData.DieSfxKey(PinkBeanData.SolomonMob),
+            PinkBeanData.ActionSfxKey(PinkBeanData.RexMob, "attack1"),
+            PinkBeanData.DieSfxKey(PinkBeanData.RexMob),
+            PinkBeanData.ActionSfxKey(PinkBeanData.HuginMob, "attack1"),
+            PinkBeanData.DieSfxKey(PinkBeanData.HuginMob),
+            PinkBeanData.ActionSfxKey(PinkBeanData.MuninMob, "attack1"),
+            PinkBeanData.DieSfxKey(PinkBeanData.MuninMob),
+            PinkBeanData.ActionSfxKey(PinkBeanData.ArielMob, "attack1"),
+            PinkBeanData.DieSfxKey(PinkBeanData.ArielMob),
+        };
+        CollectionAssert.AreEquivalent(expected.ToList(), mapped.Where(k => k != null).Cast<string>().ToList());
     }
 
     private sealed class FixedRandom(int value) : Random

@@ -34,6 +34,10 @@ public class ZakumHostedTests
 
     private static object Field(object o, string name) => o.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(o)!;
 
+    // Headless UpdateFrame loops never call DrawBossLoading(), which is what clears the per-Draw preload gate in real play.
+    private static readonly FieldInfo PreloadSteppedField = typeof(MushTownGame).GetField("_preloadSteppedThisDraw", BindingFlags.NonPublic | BindingFlags.Instance)!;
+    private static void UnlockPreloadDraw(MushTownGame game) => PreloadSteppedField.SetValue(game, false);
+
     // No save names a boss room (user 2026-12-24): a character saved in one (an older save) enters at its lobby, and a save made in the room names the lobby.
     [TestMethod]
     public void Hosted_ABossRoomSave_EntersAtTheLobby()
@@ -61,6 +65,7 @@ public class ZakumHostedTests
             {
                 Assert.IsTrue(clock.Elapsed.TotalSeconds < 60, "the game was not entered");
                 game.UpdateFrame(new GameTime(clock.Elapsed, TimeSpan.FromMilliseconds(16.6)), () => new KeyboardState(), () => new MouseState());
+                UnlockPreloadDraw(game);
                 Thread.Sleep(10);
             }
         }
@@ -135,6 +140,7 @@ public class ZakumHostedTests
                 last = now;
                 game.UpdateFrame(new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed)),
                     () => new KeyboardState(), () => new MouseState());
+                UnlockPreloadDraw(game);
                 each?.Invoke();
                 if (until?.Invoke() == true) return true;
             }
@@ -280,6 +286,7 @@ public class ZakumHostedTests
                 if (elapsed < 16.6) { Thread.Sleep(1); continue; }
                 last = now;
                 game.UpdateFrame(new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed)), () => new KeyboardState(), () => new MouseState());
+                UnlockPreloadDraw(game);
                 if (until?.Invoke() == true) return true;
             }
             return false;
@@ -365,6 +372,8 @@ public class ZakumHostedTests
                 var time = new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed));
                 host.UpdateFrame(time, () => new KeyboardState(), () => _hostMouse);
                 guest.UpdateFrame(time, () => keys, () => new MouseState());
+                UnlockPreloadDraw(host);
+                UnlockPreloadDraw(guest);
                 if (until?.Invoke() == true) return true;
             }
             return false;
@@ -510,6 +519,8 @@ public class ZakumHostedTests
                 var time = new GameTime(TimeSpan.FromMilliseconds(now), TimeSpan.FromMilliseconds(elapsed));
                 host.UpdateFrame(time, () => new KeyboardState(), () => _hostMouse);
                 guest.UpdateFrame(time, () => new KeyboardState(), () => new MouseState());
+                UnlockPreloadDraw(host);
+                UnlockPreloadDraw(guest);
                 if (until?.Invoke() == true) return true;
             }
             return false;
