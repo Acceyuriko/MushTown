@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -67,45 +68,149 @@ public class NodestoneTests
         Assert.AreEqual((1, 0), (chara.VPoints, Inventory.Count(chara, "use", ItemData.Nodestone)));
     }
 
-    // The rate is the Chance in drops/8641000.json: a million rolls with a fixed seed land near it, and the drop is one stone.
+    // The stone no longer lives in Happy Erda's table (T-20261229213208): the table pays only the medal, and a river
+    // kill pays the stone by the level curve. A million curve rolls with a fixed seed land near the 200 rate.
     [TestMethod]
-    public void HappyErda_DropsNodestoneByTheDataFileRate()
+    public void HappyErda_TableHasNoStoneRow_TheCurveCarriesThe200Rate()
     {
         var table = ErdaTable();
-        var entry = table.Items.Single(i => i.Item == ItemData.Nodestone);
-        Assert.AreEqual(1, entry.Count);
-        Assert.IsTrue(entry.Chance > 0 && entry.Chance <= 1);
-        var roll = new DropTable(table);
+        Assert.IsFalse(table.Items.Any(i => i.Item == ItemData.Nodestone), "the row is gone; DropKill judges the curve once");
+        double chance = DropTable.NodestoneChance(200);
+        Assert.AreEqual(0.00054631, chance, 1e-12);
         var rng = new Random(42);
         const int kills = 1_000_000;
         int dropped = 0;
         for (int i = 0; i < kills; i++)
-            dropped += roll.Roll(rng).Count(d => d.kind == DropKind.Item && d.id == ItemData.Nodestone);
-        double expected = kills * entry.Chance;
-        double sigma = Math.Sqrt(kills * entry.Chance * (1 - entry.Chance));
+            dropped += DropTable.Copies((decimal)chance, rng);
+        double expected = kills * chance;
+        double sigma = Math.Sqrt(kills * chance * (1 - chance));
         Assert.IsTrue(Math.Abs(dropped - expected) <= 5 * sigma, $"{dropped} drops, expected about {expected}");
     }
 
-    // The rate is worked out, not guessed (drops/README.md has the WZ numbers and the steps): one kill pays BaseRate x (1 + (level - 200) / 50) Nodestones, the level counted from 200 to 250
-    // (a mob of level 251 to 259 pays the 250 value: the curve goes up 1x to 2x and stops). Grandis (level 260 and up) drops none. 0.1% tolerance (the files keep 5 digits).
-    // Every mob of the game from level 200 up is checked: today that is Happy Erda alone.
+    // The curve (drops/README.md: BaseRate worked out from the 200 -> 250 kill counts): below level 200 it pays
+    // nothing; 0.00054631 at level 200, rising linearly to twice that at 250, then flat — Limina's 260-264 mobs pay
+    // the 250 value, no cutoff.
+    // The curve is judged in DropKill on river maps only, so no mob table carries a stone row any more, and
+    // off-river mobs drop no stone: 8500014 (level 250, off-river, empty table by design) is checked below like
+    // every other mob from 200 up and is no longer red.
     [TestMethod]
-    public void EveryMobFromLevel200_DropsTheNodestonesOfTheCurve_AndGrandisNone()
+    public void NodestoneCurve_Endpoints_AndNoMobTableCarriesAStoneRow_OffRiverMobsDropNoStone()
     {
-        const double baseRate = 0.00054631; // the rate at level 200: 5380 Nodestones over the kills of 200 -> 250
+        Assert.AreEqual(0, DropTable.NodestoneChance(199), 1e-12, "below 200: the curve does not apply");
+        Assert.AreEqual(0.00054631, DropTable.NodestoneChance(200), 1e-12);
+        Assert.AreEqual(0.0005572362, DropTable.NodestoneChance(201), 1e-12);
+        Assert.AreEqual(0.000764834, DropTable.NodestoneChance(220), 1e-9);
+        Assert.AreEqual(0.00109262, DropTable.NodestoneChance(250), 1e-12);
+        foreach (int level in new[] { 251, 259, 260, 262, 264 })
+            Assert.AreEqual(DropTable.NodestoneChance(250), DropTable.NodestoneChance(level), 1e-12, $"level {level}");
+
         Assert.IsTrue(Directory.Exists(Path.Combine(Root, "assets", "mob")), "needs exported assets (run: dotnet run --project MushTown.Exporter -- export)");
         var mobs = Directory.GetFiles(Path.Combine(Root, "assets", "mob"), "*.json")
             .Select(f => JsonSerializer.Deserialize<MobData>(File.ReadAllText(f))!)
             // Exclude bosses and hidden-HP field summons (e.g. 8800117 Fury's Flame).
             .Where(m => m.Level >= 200 && !m.Boss && !m.HideHp).ToList();
-        CollectionAssert.Contains(mobs.Select(m => m.MobId).ToList(), HappyErda);
+        var ids = mobs.Select(m => m.MobId).ToList();
+        CollectionAssert.Contains(ids, HappyErda);
+        CollectionAssert.Contains(ids, 8641001);
+        CollectionAssert.Contains(ids, 8500014);
         foreach (var mob in mobs)
         {
             var table = JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{mob.MobId}.json")))!;
             double perKill = table.Items.Where(i => i.Item == ItemData.Nodestone).Sum(i => i.Chance * i.Count);
-            double curve = mob.Level >= 260 ? 0 : baseRate * (1 + (Math.Min(mob.Level, 250) - 200) / 50.0);
-            Assert.AreEqual(curve, perKill, curve * 0.001, $"mob {mob.MobId}");
+            Assert.AreEqual(0, perKill, $"mob {mob.MobId}: no row - river kills are curved in DropKill, off-river mobs drop no stone");
         }
+    }
+
+    // A river kill pays the stone at the mob's level curve, 250 endpoint included: at drop factor 1000 the 250 rate
+    // (0.00109262 x 1000 = 1.09262) pays one sure stone and the 0.99 remainder misses. Limina's 260/262/264 pay the
+    // same. The mob's table carries no stone row.
+    [TestMethod]
+    [DataRow(250)]
+    [DataRow(260)]
+    [DataRow(262)]
+    [DataRow(264)]
+    public void RiverKill_At250AndLiminaLevels_DropsStoneAtThe250Rate(int level)
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"Limina","Symbol":0,"BaseChance1x":0,"Maps":[450012020]}]}""");
+        assets.AddMap(450012020, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 1, exp: 100, level: level);
+        assets.AddDrops(100000, "[]", 0, 0);
+        assets.AddItem(ItemData.Nodestone);
+        var world = new MobWorld(assets.Dir, new WorldRates(5, 10, 100));
+        world.EnterMap(450012020);
+        var build = Progression.Beginner.WithPassive(RewardStats.DropPct, 90000); // +900%: drop factor 100 x 10 = 1000
+        var hit = world.Strike(450012020, -50, 100, true, new FixedRoll(0.99), build).Single();
+        Assert.AreEqual(0L, hit.HpLeft);
+        Assert.AreEqual(1, world.DropsOn(450012020).Count(d => d.Id == ItemData.Nodestone), $"level {level}");
+    }
+
+    // Off the river, nothing: a Chu Chu mob id (8642000) killed on the off-river map 180000108 pays no stone and no
+    // symbol, even at a huge drop factor with a roll that would pay. Judgment is by the actual map, never the mob id.
+    [TestMethod]
+    public void OffRiverKill_OfARiverMobId_PaysNoStoneAndNoSymbol()
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"Chu Chu Island","Symbol":1712002,"BaseChance1x":0.005281,"Maps":[450002010]}]}""");
+        assets.AddMap(180000108, """[{"MobId":8642000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        assets.AddMob(8642000, 1, exp: 100, level: 220);
+        assets.AddDrops(8642000, "[]", 0, 0);
+        assets.AddItem(ItemData.Nodestone);
+        assets.AddItem(1712002);
+        var world = new MobWorld(assets.Dir, new WorldRates(5, 10, 100));
+        world.EnterMap(180000108);
+        var build = Progression.Beginner.WithPassive(RewardStats.DropPct, 90000);
+        var hit = world.Strike(180000108, -50, 100, true, new FixedRoll(0.0), build).Single();
+        Assert.AreEqual(0L, hit.HpLeft);
+        Assert.IsFalse(world.DropsOn(180000108).Any(d => d.Id == ItemData.Nodestone), "no stone off-river");
+        Assert.IsFalse(world.DropsOn(180000108).Any(d => d.Id == 1712002), "no symbol by mob id");
+    }
+
+    // On the river but below level 200, nothing either: a level-1 kill on a Vanishing Journey map pays no stone
+    // (the curve returns 0) and no symbol (DropKill's level gate), even at a huge drop factor with a roll that pays.
+    [TestMethod]
+    public void OnRiverMap_LowLevelKill_PaysNoStoneAndNoSymbol()
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"Vanishing Journey","Symbol":1712001,"BaseChance1x":0.006828,"Maps":[450001010]}]}""");
+        assets.AddMap(450001010, """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 1, exp: 100, level: 1);
+        assets.AddDrops(100000, "[]", 0, 0);
+        assets.AddItem(ItemData.Nodestone);
+        assets.AddItem(1712001);
+        var world = new MobWorld(assets.Dir, new WorldRates(5, 10, 100));
+        world.EnterMap(450001010);
+        var build = Progression.Beginner.WithPassive(RewardStats.DropPct, 90000);
+        var hit = world.Strike(450001010, -50, 100, true, new FixedRoll(0.0), build).Single();
+        Assert.AreEqual(0L, hit.HpLeft);
+        Assert.IsFalse(world.DropsOn(450001010).Any(d => d.Id == ItemData.Nodestone), "no stone below level 200");
+        Assert.IsFalse(world.DropsOn(450001010).Any(d => d.Id == 1712001), "no symbol below level 200");
+    }
+
+    // One kill, one stone judgment: even if a mob's table still carries an old stone row and BonusDrops appends one,
+    // DropKill strips both after every append and the curve pays once, so Happy Erda cannot drop twice. At factor 1000
+    // the level-200 curve is 0.54631 and the 0.0 roll pays the remainder: exactly one stone.
+    [TestMethod]
+    public void HappyErdaKill_PaysTheStoneOnce_NotByTableAndCurveBoth()
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"A","Symbol":0,"BaseChance1x":0,"Maps":[450001010]}]}""");
+        assets.AddMap(450001010, """[{"MobId":8641000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        assets.AddMob(HappyErda, 1, exp: 100, level: 200);
+        assets.AddDrops(HappyErda, """[{"Item":2439869,"Chance":0.00054631,"Count":1}]""", 0, 0);
+        assets.AddItem(ItemData.Nodestone);
+        var world = new MobWorld(assets.Dir, new WorldRates(5, 10, 100));
+        world.BonusDrops = (_, _) => new List<(int kind, int id, int count, long amount)> { (DropKind.Item, ItemData.Nodestone, 1, 0) };
+        world.EnterMap(450001010);
+        var build = Progression.Beginner.WithPassive(RewardStats.DropPct, 90000);
+        var hit = world.Strike(450001010, -50, 100, true, new FixedRoll(0.0), build).Single();
+        Assert.AreEqual(0L, hit.HpLeft);
+        Assert.AreEqual(1, world.DropsOn(450001010).Count(d => d.Id == ItemData.Nodestone), "table row and bonus stone stripped, curve judged once");
+    }
+
+    private sealed class FixedRoll(double value) : Random
+    {
+        public override double NextDouble() => value;
     }
 
     // 9999 V points is the top: at the top a double-click does nothing (the stone stays, the points stay); one below the top it works.

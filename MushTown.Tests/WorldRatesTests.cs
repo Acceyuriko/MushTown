@@ -19,8 +19,9 @@ public class WorldRatesTests
     }
 
     // The Nodestone rolls at the drop factor like every item (T-20261222110325): world DropRate x
-    // the killer's Drop% (+5000 here), EXP rate ignored. Chance x factor: stone 0.00054631, ordinary
-    // 0.001; drop 5 x 1.5 = 7.5 (stone 0.41%, ordinary 0.75%), drop 100 x 1.5 = 150 (8.2% / 15%).
+    // the killer's Drop% (+5000 here), EXP rate ignored. On a river map a level-200 kill pays it by the curve
+    // (T-20261229213208: no stone row in the mob's table), chance 0.00054631; the ordinary row is 0.001.
+    // Drop 5 x 1.5 = 7.5 (stone 0.41%, ordinary 0.75%), drop 100 x 1.5 = 150 (8.2% / 15%).
     [TestMethod]
     [DataRow(100, 5, 0.025, false, false)] // EXP 100 no longer buys the stone; drop 7.5 misses both at 2.5%
     [DataRow(5, 100, 0.025, true, true)] // EXP 5 is ignored; drop 150 pays both at 2.5%
@@ -28,15 +29,17 @@ public class WorldRatesTests
     public void KillUsesDropRateForNodestonesLikeEveryItem(int expRate, int dropRate, double roll, bool stone, bool ordinary)
     {
         using var assets = new TempAssets();
-        AddMap(assets, 9);
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"A","Symbol":0,"BaseChance1x":0,"Maps":[450001010]}]}""");
+        assets.AddMap(450001010, Life, Ground);
+        assets.AddMob(Mob, 1, exp: 100, level: 200);
         assets.AddItem(ItemData.Nodestone);
-        assets.AddDrops(Mob, """[{"Item":2439869,"Chance":0.00054631,"Count":1},{"Item":2000000,"Chance":0.001,"Count":1}]""");
+        assets.AddDrops(Mob, """[{"Item":2000000,"Chance":0.001,"Count":1}]""");
         var world = new MobWorld(assets.Dir, new WorldRates(5, expRate, dropRate));
-        world.EnterMap(9);
+        world.EnterMap(450001010);
         var build = Progression.Beginner.WithPassive(RewardStats.DropPct, 5000);
-        var hit = world.Strike(9, -50, 100, true, new FixedRoll(roll), build).Single();
+        var hit = world.Strike(450001010, -50, 100, true, new FixedRoll(roll), build).Single();
         Assert.AreEqual(0L, hit.HpLeft);
-        var drops = world.DropsOn(9);
+        var drops = world.DropsOn(450001010);
         Assert.AreEqual(stone, drops.Any(d => d.Id == ItemData.Nodestone));
         Assert.AreEqual(ordinary, drops.Any(d => d.Id == 2000000));
     }

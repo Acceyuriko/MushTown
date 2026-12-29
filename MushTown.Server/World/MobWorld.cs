@@ -2632,12 +2632,23 @@ public sealed partial class MobWorld
         var jobs = new List<int>();
         foreach (var p in _tickPlayers)
             if (p.map == m.Map) jobs.Add(p.id == attacker ? build.Job : Players.TryGetBuild(p.id, out var member) ? member.Job : 0);
-        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor, jobs); // the Nodestone rolls at the drop factor like every item (T-20261222110325)
+        var payouts = _assets.DropTable(m.MobId).Roll(rng, mesoFactor, dropFactor, jobs); // the Nodestone is not judged here; the curve below judges it (T-20261229213208)
         if (BonusDrops != null) payouts.AddRange(BonusDrops(m.MobId, attacker));
         // The Arcane Symbol of the map's area (T-20261114000523), under the same drop rule and drop multiplier as every item
-        // (T-20261221002830); a kill can pay more than one, on the six Arcane River areas only.
-        var (symbol, symbolCount) = _symbols.Roll(m.Map, rng, dropFactor);
+        // (T-20261221002830); a kill can pay more than one, on the areas that drop a symbol only. A kill below level 200
+        // judges no symbol either, the same gate as the stone curve below (T-20261229213208 r3).
+        var (symbol, symbolCount) = m.Level >= 200 ? _symbols.Roll(m.Map, rng, dropFactor) : (0, 0);
         for (int i = 0; i < symbolCount; i++) payouts.Add((DropKind.Item, symbol, 1, 0));
+        // The Nodestone is judged by the level curve below, once per kill, never by a table row: after every append,
+        // strip any stone row the table or BonusDrops still carries so the paths cannot stack (T-20261229213208).
+        payouts.RemoveAll(p => p.id == ItemData.Nodestone);
+        // The Nodestone of a river kill: the curve of the mob's level, judged once at the same drop factor
+        // (260+ stays at the 250 rate). Off-river maps never judge it, whatever mob died there.
+        if (_symbols.IsRiverMap(m.Map))
+        {
+            int stones = DropTable.Copies((decimal)DropTable.NodestoneChance(m.Level) * (decimal)dropFactor, rng);
+            for (int i = 0; i < stones; i++) payouts.Add((DropKind.Item, ItemData.Nodestone, 1, 0));
+        }
         PlacePayouts(m, payouts, rng, attacker);
     }
 

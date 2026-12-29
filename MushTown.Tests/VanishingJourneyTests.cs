@@ -96,14 +96,14 @@ public sealed class VanishingJourneyTests
         Assert.IsTrue(pay.Amount is >= 72_000 and <= 108_000);
     }
 
-    // The Nodestone row has its own test (NodestoneTests).
+    // The table no longer carries a Nodestone row (T-20261229213208): only the medal pays from it.
     [TestMethod]
     public void HappyErda_TableKeepsTheMedalAfterRemovingPotions()
     {
         var data = JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{HappyErda}.json")))!;
         var table = new DropTable(data);
         var ids = Enumerable.Range(0, 200).SelectMany(seed => table.Roll(new Random(seed)))
-            .Where(d => d.kind == DropKind.Item && d.id != ItemData.Nodestone).Select(d => d.id).Distinct().ToList();
+            .Where(d => d.kind == DropKind.Item).Select(d => d.id).Distinct().ToList();
         CollectionAssert.AreEquivalent(new[] { 2431174 }, ids);
     }
 
@@ -165,7 +165,8 @@ public sealed class VanishingJourneyTests
     }
 
     // Raging Erda's numbers (plans/arcane-river-mobs.csv 8641001 row) and its drop
-    // table: the level-201 Nodestone rate, and the first field's gold and medal.
+    // table: gold and medal. The Nodestone is not in the table (T-20261229213208): a river kill pays it by the
+    // level curve (201 -> 0.0005572362), judged once in DropKill.
     [TestMethod]
     public void RagingErda_StatsAndTable()
     {
@@ -194,7 +195,8 @@ public sealed class VanishingJourneyTests
 
         var data = JsonSerializer.Deserialize<DropData>(File.ReadAllText(Path.Combine(Root, "drops", $"{RagingErda}.json")))!;
         Assert.AreEqual((1200, 1800), (data.MesoMin, data.MesoMax));
-        Assert.AreEqual(0.0005572362, data.Items.Single(i => i.Item == ItemData.Nodestone).Chance);
+        Assert.IsFalse(data.Items.Any(i => i.Item == ItemData.Nodestone), "no stone row: the curve judges it, once per river kill");
+        Assert.AreEqual(0.0005572362, DropTable.NodestoneChance(201), 1e-12);
         Assert.AreEqual(0.1, data.Items.Single(i => i.Item == 2431174).Chance);
     }
 

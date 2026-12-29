@@ -12,8 +12,8 @@ public sealed class DropTable : Component
     // One kill's payouts, in table order: (kind, item id, count, amount). Amount is the mesos of the meso pile, or the sell price of an item
     // that carries its own (a SplitPrice row), else 0. jobs is one job per player in the boss room (null on a table without room rows).
     // The world lays them out as one row; the roll only decides what pays.
-    // Every item, the Nodestone included, rolls at dropFactor (world DropRate x the killer's Drop%):
-    // the Nodestone's old EXP-rate special case is gone (T-20261222110325).
+    // Every table item rolls at dropFactor (world DropRate x the killer's Drop%). The Nodestone is not judged here:
+    // DropKill strips any stone row and judges the level curve once (T-20261229213208).
     public List<(int kind, int id, int count, long amount)> Roll(Random rng, decimal mesoFactor = 1m, double dropFactor = 1, IReadOnlyList<int>? jobs = null)
     {
         jobs ??= Array.Empty<int>();
@@ -28,6 +28,7 @@ public sealed class DropTable : Component
         }
         foreach (var d in Def.Items)
         {
+            if (d.Item == ItemData.Nodestone) continue; // judged by the level curve in DropKill, never here (T-20261229213208)
             if (d.Job != 0 && !jobs.Contains(d.Job)) continue;
             if (d.OtherJobs && !jobs.Any(job => job != 0 && Def.Items.All(row => row.Job != job))) continue; // job 0 = no build from that player
             int players = d.SplitPrice > 0 ? jobs.Count : d.PerPlayer ? Math.Max(1, jobs.Count) : 1;
@@ -49,6 +50,13 @@ public sealed class DropTable : Component
         }
         return list;
     }
+
+    // The Nodestone's 1x chance by the killed mob's level (drops/README.md): the curve only applies to level-200+ mobs
+    // (below 200 it returns 0); 0.00054631 at level 200, rising linearly to twice that at 250; above 250 (the Limina
+    // mobs of 260-264 included) it stays at the 250 value. Judged once per river kill by the server (MobWorld.DropKill),
+    // never from a per-mob table row, so a kill cannot pay it twice.
+    public static double NodestoneChance(int level) =>
+        level < 200 ? 0 : 0.00054631 * (1 + (Math.Clamp(level, 200, 250) - 200) / 50.0);
 
     // The user's drop rule (2026-12-19), shared by every item (T-20261221002830: the Arcane Symbol too): chance x multiplier,
     // every whole 100% is a sure drop, the remainder rolls one more at its chance. Decimal keeps the shares exact (0.29 x 100 is

@@ -106,7 +106,7 @@ public sealed class LootTests
     public void KillDrops_AllCarryTheAttackerAsOwner()
     {
         using var assets = new TempAssets();
-        assets.AddSymbolDrops("""{"Areas":[{"Name":"A","Symbol":1712001,"MapPrefix":450001,"BaseChance1x":0.05}]}""");
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"A","Symbol":1712001,"BaseChance1x":0.05,"Maps":[450001010]}]}""");
         assets.AddMap(450001010, """[{"MobId":100000,"X":100,"Cy":100}]""", Flat);
         assets.AddMob(100000, 1, 0, 0, speed: 1, level: 200);
         assets.AddDrops(100000, """[{"Item":2000002,"Chance":1,"Count":1}]""", 10, 10);

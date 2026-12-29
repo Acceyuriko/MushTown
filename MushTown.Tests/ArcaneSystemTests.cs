@@ -131,23 +131,44 @@ public class ArcaneSystemTests
         Assert.AreEqual(build, Net.ReadBuild(new BinaryReader(new MemoryStream(payload, 1, payload.Length - 1))));
     }
 
-    // The six areas of the repo table: the symbol, the map prefix and the 1x chance of the research.
+    // The twelve areas of the repo table (T-20261229213208): the six main areas with their symbols and 1x chances, the
+    // three branch areas reusing a main symbol at the main chance, and the last three islands with symbol 0 (no island
+    // symbol). Maps are the actual ids of plans/arcane-river-maps.csv (the nodestone_target rows), never a prefix.
     [TestMethod]
-    public void SymbolTable_HasTheSixAreasOfTheResearch()
+    public void SymbolTable_HasTheTwelveAreasOfTheRiver()
     {
         var data = ServerAssets.LoadJson<ArcaneSymbolDropData>(Path.Combine(Root, "drops", "symbols", "arcane.json"));
-        Assert.AreEqual(6, data.Areas.Count);
-        var expected = new (int Symbol, int Prefix, double Chance)[]
+        Assert.AreEqual(12, data.Areas.Count);
+        var expected = new (int Symbol, double Chance, int Maps)[]
         {
-            (1712001, 450001, 0.006828), (1712002, 450002, 0.005281), (1712003, 450003, 0.006361),
-            (1712004, 450005, 0.005141), (1712005, 450006, 0.004018), (1712006, 450007, 0.001400),
+            (1712001, 0.006828, 25), (1712002, 0.005281, 20), (1712003, 0.006361, 18),
+            (1712004, 0.005141, 26), (1712005, 0.004018, 17), (1712006, 0.001400, 15),
+            (1712001, 0.006828, 21), (1712002, 0.005281, 21), (1712006, 0.001400, 21),
+            (0, 0, 18), (0, 0, 19), (0, 0, 19),
         };
         for (int i = 0; i < expected.Length; i++)
         {
-            Assert.AreEqual(expected[i].Symbol, data.Areas[i].Symbol);
-            Assert.AreEqual(expected[i].Prefix, data.Areas[i].MapPrefix);
-            Assert.AreEqual(expected[i].Chance, data.Areas[i].BaseChance1x, 1e-9);
+            Assert.AreEqual(expected[i].Symbol, data.Areas[i].Symbol, $"area {i}");
+            Assert.AreEqual(expected[i].Chance, data.Areas[i].BaseChance1x, 1e-9, $"area {i}");
+            Assert.AreEqual(expected[i].Maps, data.Areas[i].Maps.Count, $"area {i}");
         }
+        var all = data.Areas.SelectMany(a => a.Maps).ToList();
+        Assert.AreEqual(240, all.Count);
+        Assert.AreEqual(240, all.Distinct().Count(), "no map belongs to two areas");
+        CollectionAssert.Contains(all, 450001010);
+        CollectionAssert.Contains(all, 450014020); // Reverse City, the first branch area
+        CollectionAssert.Contains(all, 450012020); // Limina, a no-symbol island
+    }
+
+    // An old-shape table (a symbol area with no Maps list) fails at load, named, instead of loading silently
+    // and dropping no symbol on any map. An empty Areas list (the test fixture's shape) stays legal.
+    [TestMethod]
+    public void SymbolTable_OldShapeAreaWithNoMaps_ThrowsAtLoad()
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops("""{"Areas":[{"Name":"Old Shape","Symbol":1712001,"BaseChance1x":0.05}]}""");
+        var ex = Assert.ThrowsException<InvalidDataException>(() => new SymbolDrops(assets.Dir));
+        Assert.IsTrue(ex.Message.Contains("Old Shape"), ex.Message);
     }
 
     // T-20261221002830: the symbol follows the same rule as every item. The 1x table chance is multiplied by the drop factor, a
@@ -165,7 +186,8 @@ public class ArcaneSystemTests
         Assert.AreEqual((1712001, 3), symbols.Roll(450001010, new FixedRandom(0.49), 5), "250%: two sure, the 50% remainder pays");
     }
 
-    // The roll picks the map's area; a map outside the six areas pays nothing.
+    // The roll picks the area by the actual map id listed in the table; a map that is not listed pays nothing,
+    // whatever its id prefix, at any drop factor.
     [TestMethod]
     public void SymbolRoll_UsesTheAreaOfTheMap()
     {
@@ -173,10 +195,64 @@ public class ArcaneSystemTests
         assets.AddSymbolDrops(OneArea(0.05));
         var symbols = new SymbolDrops(assets.Dir);
         Assert.AreEqual((1712001, 1), symbols.Roll(450001010, new FixedRandom(0.0), 1));
-        Assert.AreEqual((1712001, 1), symbols.Roll(450001999, new FixedRandom(0.24), 5));
+        Assert.AreEqual((0, 0), symbols.Roll(450001999, new FixedRandom(0.0), 10000), "an unlisted map pays nothing, not its old prefix");
         Assert.AreEqual((0, 0), symbols.Roll(450001010, new FixedRandom(0.25), 5));
         Assert.AreEqual((0, 0), symbols.Roll(450002010, new FixedRandom(0.0), 1), "another area pays its own symbol, not this one");
         Assert.AreEqual((0, 0), symbols.Roll(100000000, new FixedRandom(0.0), 1));
+        Assert.AreEqual((0, 0), symbols.Roll(180000108, new FixedRandom(0.0), 10000), "an off-river map pays nothing at any factor");
+    }
+
+    // Every area of the real table, end to end: one kill on the area's first listed map pays that area's symbol in
+    // DropKill; the last three islands pay none of the six island symbols. At factor 1000 (world DropRate 100 x
+    // +90000 Drop%) every main chance is a sure drop and the 0.99 roll misses the remainder and the stone curve.
+    [TestMethod]
+    public void TwelveAreas_EachKillDropsItsSymbol_AndTheLastThreeIslandsDropNone()
+    {
+        var data = ServerAssets.LoadJson<ArcaneSymbolDropData>(Path.Combine(Root, "drops", "symbols", "arcane.json"));
+        Assert.AreEqual(12, data.Areas.Count);
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops(File.ReadAllText(Path.Combine(Root, "drops", "symbols", "arcane.json")));
+        foreach (int symbol in new[] { ItemData.Nodestone, 1712001, 1712002, 1712003, 1712004, 1712005, 1712006 })
+            assets.AddItem(symbol); // the drop layout reads the icon width
+        assets.AddMob(100000, 1, 0, 0, speed: 1, level: 200);
+        assets.AddDrops(100000, "[]", 0, 0); // an empty table: only the symbol judgement can pay an island symbol
+        foreach (var area in data.Areas)
+            assets.AddMap(area.Maps[0], """[{"MobId":100000,"X":0,"Cy":100}]""", """[{"X1":-300,"Y1":100,"X2":300,"Y2":100,"Layer":0}]""");
+        var world = new MobWorld(assets.Dir, new WorldRates(5, 10, 100));
+        var build = Progression.Beginner.WithPassive(RewardStats.DropPct, 90000);
+        foreach (var area in data.Areas)
+        {
+            int map = area.Maps[0];
+            world.EnterMap(map);
+            var hit = world.Strike(map, -50, 100, true, new FixedRandom(0.99), build).Single();
+            Assert.AreEqual(0L, hit.HpLeft, $"{area.Name} map {map}");
+            var drops = world.DropsOn(map);
+            if (area.Symbol == 0)
+                Assert.IsFalse(drops.Any(d => d.Id is >= 1712001 and <= 1712006), $"{area.Name} map {map} drops no island symbol");
+            else
+                Assert.IsTrue(drops.Any(d => d.Id == area.Symbol), $"{area.Name} map {map} drops {area.Symbol}");
+        }
+    }
+
+    // The whole path on a branch map: Reverse City pays Vanishing Journey's symbol, judged by the actual map in DropKill.
+    [TestMethod]
+    public void Kill_OnABranchMap_DropsTheMainAreasSymbol()
+    {
+        using var assets = new TempAssets();
+        assets.AddSymbolDrops(File.ReadAllText(Path.Combine(Root, "drops", "symbols", "arcane.json")));
+        assets.AddSettings("""{"Bgm":10,"Sfx":12,"ExpRate":100,"DropRate":10}""");
+        assets.AddStrikeSkill(1000);
+        assets.AddItem(1712001); // the drop layout reads the icon width
+        assets.AddMap(450014020, """[{"MobId":100000,"X":100,"Cy":100}]""", """[{"X1":-1000,"Y1":100,"X2":1000,"Y2":100,"Layer":0}]""");
+        assets.AddMob(100000, 1, 0, 0, speed: 1, level: 200);
+        var world = new MobWorld(assets.Dir);
+        world.EnterMap(450014020);
+        world.Rates = new WorldRates(10, 10, 100);
+        var build = new Build(1000, 0, 200, 0, 0, Level: 200).WithPassive(RewardStats.DropPct, 2500);
+        var hits = world.SkillStrike(450014020, 0, 100, true, new FixedRandom(0.4), build, 1000, 100);
+        Assert.AreEqual(0, hits.Single().HpLeft);
+        Assert.AreEqual(1, world.DropsOn(450014020).Count(d => d.Kind == DropKind.Item && d.Id == 1712001),
+            "100x Drop, +25% Drop at 0.6828% = 85.35%; the 0.4 roll pays one Reverse City symbol (1712001)");
     }
 
     // The whole path: a kill rolls the symbol with the same drop multiplier as every item (T-20261221002830: not the EXP rate, the
@@ -223,11 +299,11 @@ public class ArcaneSystemTests
         Assert.AreEqual(0, ArcaneSymbol.AreaOf(def.ItemId));
     }
 
-    // One area of the drop table: Vanishing Journey's symbol on the 450001 maps, with the 1x chance given.
+    // One area of the drop table: Vanishing Journey's symbol on the 450001010 map, with the 1x chance given.
     private static string OneArea(double chance)
     {
         string text = chance.ToString(CultureInfo.InvariantCulture);
-        return $$"""{"Areas":[{"Name":"A","Symbol":1712001,"MapPrefix":450001,"BaseChance1x":{{text}}}]}""";
+        return $$"""{"Areas":[{"Name":"A","Symbol":1712001,"BaseChance1x":{{text}},"Maps":[450001010]}]}""";
     }
 
     private sealed class FixedRandom(double value) : Random

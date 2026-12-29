@@ -14,8 +14,8 @@ public sealed class ArcaneSymbolSlot
 
 // The six Arcane Symbols (T-20261114000523): the numbers of .dsh/research/character-stats.md section 9, and nothing that
 // changes while the game runs. A symbol is level 1..20; ARC = 10 x level + 20 and the main stat = 100 x level + 200, both
-// final fixed values (no percent touches them). Which area drops which symbol is in drops/symbols/arcane.json (its map
-// prefix and its 1x chance), not here.
+// final fixed values (no percent touches them). Which area drops which symbol is in drops/symbols/arcane.json (its
+// actual maps and its 1x chance), not here.
 public static class ArcaneSymbol
 {
     public const int MaxLevel = 20;
@@ -57,14 +57,15 @@ public static class ArcaneSymbol
         equipped.Sum(s => MainStat(s.Level));
 }
 
-// One area's Arcane Symbol drop (drops/symbols/arcane.json): the symbol its mobs drop, the map prefix of the area and the
-// chance of one kill at 1x EXP (research/drop-tables.md section 2.4).
+// One Arcane River area's drop attribution (drops/symbols/arcane.json): the symbol its mobs drop (0 = the last three
+// islands, which drop no island symbol), the actual maps of the area, and the chance of one kill at 1x
+// (research/drop-tables.md section 2.4). Attribution is by the listed map ids, never by a map-id prefix.
 public sealed class ArcaneSymbolArea
 {
     public string Name { get; set; } = "";
     public int Symbol { get; set; }
-    public int MapPrefix { get; set; }
     public double BaseChance1x { get; set; }
+    public List<int> Maps { get; set; } = new();
 }
 
 public sealed class ArcaneSymbolDropData
