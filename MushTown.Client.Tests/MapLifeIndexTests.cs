@@ -32,6 +32,34 @@ public sealed class MapLifeIndexTests
         }
     }
 
+    // The ARC30/40 segment maps (T-20261229214935) are listed in the panel data
+    // with a spawn index and their mobs, so their world-map nodes open them.
+    [TestMethod]
+    public void SegmentMaps_AreListedWithTheirMobs()
+    {
+        using var game = TestGame.Loaded("map-segment.png", new CharaSlot());
+        var expected = new Dictionary<int, int[]>
+        {
+            [450001013] = new[] { 8641001, 8641002 },
+            [450001014] = new[] { 8641002 },
+            [450001015] = new[] { 8641002, 8641003 },
+            [450001016] = new[] { 8641003 },
+            [450001110] = new[] { 8641004 },
+            [450001111] = new[] { 8641004, 8641005 },
+            [450001112] = new[] { 8641005 },
+            [450001113] = new[] { 8641005, 8641006 },
+            [450001114] = new[] { 8641006 },
+        };
+        foreach (var (id, mobs) in expected)
+        {
+            var map = MapUi.Name(id); // throws when the panel data lacks the map
+            Assert.AreEqual(id, map.Id, $"map {id} listed");
+            Assert.IsNotNull(map.Index, $"map {id} spawn index");
+            foreach (int mob in mobs)
+                CollectionAssert.Contains(WorldMapUi.LivesOf(id), (1, mob));
+        }
+    }
+
     [TestMethod]
     public void QuestValidation_SearchAndTravel_DoNotFillWorldMapCache()
     {

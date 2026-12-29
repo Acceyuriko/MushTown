@@ -99,6 +99,11 @@ public class NodestoneTests
         Assert.AreEqual(0, DropTable.NodestoneChance(199), 1e-12, "below 200: the curve does not apply");
         Assert.AreEqual(0.00054631, DropTable.NodestoneChance(200), 1e-12);
         Assert.AreEqual(0.0005572362, DropTable.NodestoneChance(201), 1e-12);
+        Assert.AreEqual(0.0005681624, DropTable.NodestoneChance(202), 1e-12);
+        Assert.AreEqual(0.0005790886, DropTable.NodestoneChance(203), 1e-12);
+        Assert.AreEqual(0.0005900148, DropTable.NodestoneChance(204), 1e-12);
+        Assert.AreEqual(0.000600941, DropTable.NodestoneChance(205), 1e-12);
+        Assert.AreEqual(0.0006118672, DropTable.NodestoneChance(206), 1e-12);
         Assert.AreEqual(0.000764834, DropTable.NodestoneChance(220), 1e-9);
         Assert.AreEqual(0.00109262, DropTable.NodestoneChance(250), 1e-12);
         foreach (int level in new[] { 251, 259, 260, 262, 264 })

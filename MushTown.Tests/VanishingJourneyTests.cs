@@ -109,13 +109,14 @@ public sealed class VanishingJourneyTests
 
     // The branch doors (plans/arcane-river-portals.csv): each branch map goes back to
     // the field, and its mirror pads chain inside the map (011: PH00 -> PH02 -> PH01
-    // -> PH00; 012: PH00 <-> PH01, PH02 -> PH00). Every landing portal exists and has
+    // -> PH00; 012: PH00 <-> PH01, PH02 -> PH00). Since T-20261229214935, 012 also opens
+    // onward (PV01 -> 450001013, PV02 -> 450001014). Every landing portal exists and has
     // ground under it. Both maps ask ARC 30 and return to the town.
     [TestMethod]
     public void BranchMaps_DoorsLandAndReturnToTown()
     {
         var maps = new Dictionary<int, MapData> { [Town] = LoadMap(Town) };
-        foreach (int id in new[] { Field, BranchMixed, BranchRage }) maps[id] = LoadMap(id);
+        foreach (int id in new[] { Field, BranchMixed, BranchRage, 450001013, 450001014 }) maps[id] = LoadMap(id);
 
         void Door(int mapId, string pn, int tm, string tn)
         {
@@ -139,12 +140,14 @@ public sealed class VanishingJourneyTests
         Door(BranchMixed, "PH02", BranchMixed, "PH01");
         Door(BranchMixed, "PH01", BranchMixed, "PH00");
         Door(BranchRage, "PV00", Field, "PV02");
+        Door(BranchRage, "PV01", 450001013, "PV00");
+        Door(BranchRage, "PV02", 450001014, "PV00");
         Door(BranchRage, "PH00", BranchRage, "PH01");
         Door(BranchRage, "PH01", BranchRage, "PH00");
         Door(BranchRage, "PH02", BranchRage, "PH00");
-        // No other cross-map doors: the branch maps do not open onward.
-        foreach (int id in new[] { BranchMixed, BranchRage })
-            Assert.AreEqual(1, maps[id].Portals.Count(p => p.Tm != PortalRules.NoTarget && p.Tm != id), $"map {id} cross doors");
+        // Cross-map doors: 011 opens only back to the field; 012 also opens onward.
+        Assert.AreEqual(1, maps[BranchMixed].Portals.Count(p => p.Tm != PortalRules.NoTarget && p.Tm != BranchMixed), "map 450001011 cross doors");
+        Assert.AreEqual(3, maps[BranchRage].Portals.Count(p => p.Tm != PortalRules.NoTarget && p.Tm != BranchRage), "map 450001012 cross doors");
 
         foreach (int id in new[] { BranchMixed, BranchRage })
         {
