@@ -34,6 +34,7 @@ public partial class MushTownGame
         PosePinkBeanP3Shot();
         PosePinkBeanP4Shot();
         PosePapulatusShot();
+        PosePapulatusMarkShot();
         PoseMultiSlotShot();
         PoseCraR5Shot();
         PoseCraC7Shot();

@@ -2587,7 +2587,7 @@ public sealed partial class MobWorld
             }
             if (cpapBury.IsPhase2Uid(m.Uid))
             {
-                OnPapulatusPhase2Died(cpapBury, m);
+                OnPapulatusPhase2Died(cpapBury, m, rng, attacker, build);
                 return;
             }
             if (cpapBury.IsCrackUid(m.Uid))

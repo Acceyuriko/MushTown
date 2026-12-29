@@ -79,7 +79,8 @@ public partial class MushTownGame
             else if (e.BombResult == PapulatusData.BombResultFail)
             {
                 LogEvent(PapulatusData.BombFailMsg);
-                _cpapTpFxMs = PapulatusData.TeleportFxMs;
+                if (!_combat.Death.Dead)
+                    _cpapTpFxMs = PapulatusData.TeleportFxMs;
             }
         }
     }
@@ -437,5 +438,24 @@ public partial class MushTownGame
         }
         SnapCamera();
         return true;
+    }
+
+    // --shot pose helper for CPAP-6 (logs/cpap-6/cpap6-mark.jpg): wear 1022277 + 1162025 + 1132272 and hover eye_acc for Set 462 3-piece tooltip.
+    private void PosePapulatusMarkShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cpap6-mark", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        chara.Gear ??= new List<EquipPiece>();
+        chara.Gear.RemoveAll(p => _items.TryGetValue(p.ItemId, out var d) && d.Slot is "Po" or "Be" or "Ay");
+        foreach (int id in new[] { PapulatusData.PapulatusMarkId, PinkBeanData.PinkHolyCupId, PinkBeanData.GoldenCloverBeltId })
+            chara.Gear.Add(chara.NewPiece(id, _items, new Random(7)));
+        var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+        equip.Pos = new Microsoft.Xna.Framework.Point(120, 110);
+        ShowWindow(HotkeyAction.Equip);
+        var box = equip.SlotBoxScreen("eye_acc");
+        _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
     }
 }

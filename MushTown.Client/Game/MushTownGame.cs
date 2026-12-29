@@ -984,7 +984,12 @@ public partial class MushTownGame : Game
         SyncPortalPredicates(mapId);
         RememberBossTrip(mapId); // before the data swaps: it reads the map the player came from
         if (_mapSession.Id == CraData.PierreMap && mapId != CraData.PierreMap) _combat.Fighter.ClearPierreHat();
-        if (_mapSession.Id == PapulatusData.BattleMap && mapId != PapulatusData.BattleMap) _cpapRoom = null;
+        if (_mapSession.Id == PapulatusData.BattleMap && mapId != PapulatusData.BattleMap)
+        {
+            _cpapRoom = null;
+            _lastBombResult = 0;
+            _cpapTpFxMs = 0;
+        }
         if (CygnusData.IsBattleOrBanishMap(_mapSession.Id) && !CygnusData.IsBattleOrBanishMap(mapId))
         {
             _combat.Fighter.SetStatus(PlayerStatus.Reverse, 0);

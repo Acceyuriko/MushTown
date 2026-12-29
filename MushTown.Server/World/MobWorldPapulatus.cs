@@ -821,7 +821,7 @@ public sealed partial class MobWorld
         p2.MaxHp = PapulatusData.Phase2MaxHp;
         p2.Hp = PapulatusData.Phase2MaxHp;
         p2.Rooted = true;
-        p2.Harmless = true; // CPAP-5 wires Phase 2 attacks/skills
+        p2.Harmless = true; // damage/skills handled by TickPapulatusP2
         p2.FacingRight = m.FacingRight;
         f.Phase2Uid = p2.Uid;
         AddMob(p2);
@@ -860,6 +860,8 @@ public sealed partial class MobWorld
                     Events.Raise(new MobActionEvent(boss.Uid, "skill3", (sbyte)(boss.FacingRight ? 1 : -1)));
                     foreach (var p in here)
                     {
+                        foreach (var c in f.Cranes)
+                            if (c.HolderPlayerId == p.id) { c.HolderPlayerId = -1; c.HoldLeftMs = 0; }
                         var spot = PapulatusData.TeleportSpots[f.Rng.Next(PapulatusData.TeleportSpots.Length)];
                         Events.Raise(new FixedHurtEvent(f.Map, PapulatusData.BombFailDamagePct, p.id, ShakeForce: 260));
                         Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffTeleport, spot.Y, PapulatusData.TeleportFxMs, spot.X, Owner: p.id));
@@ -901,7 +903,7 @@ public sealed partial class MobWorld
                 CastPapulatusBomb(f, boss);
                 return true;
             }
-            if (f.P2S2CdMs <= 0 && f.MirrorImageUids.Count > 0)
+            if (f.P2S2CdMs <= 0 && f.BombLeftMs <= 0 && f.MirrorImageUids.Count > 0)
             {
                 CastPapulatusAbsorb(f, boss);
                 return true;
@@ -1114,11 +1116,12 @@ public sealed partial class MobWorld
         f.Projectiles.Clear();
     }
 
-    private void OnPapulatusPhase2Died(PapulatusFight f, Mob m)
+    private void OnPapulatusPhase2Died(PapulatusFight f, Mob m, Random rng, int attacker, Build build)
     {
         if (!f.IsPhase2Uid(m.Uid)) return;
         f.Phase2Uid = 0;
         f.Clear();
+        DropKill(m, rng, attacker, build);
         f.ActiveLaserPair = -1;
         f.LaserBlock0 = f.LaserBlock1 = -1;
         f.LaserExplosionMs = 0;
@@ -1139,7 +1142,6 @@ public sealed partial class MobWorld
             room.LeftMs = PapulatusData.PostKillCountdownMs;
             room.Ended = true;
         }
-        // CPAP-6 adds drops/8500022.json and wires DropKill(m, rng, attacker, build).
         Events.Raise(new BossStateEvent(f.Map, 0, 0, LeftMs: PapulatusData.PostKillCountdownMs, BossFlags: f.BossFlags));
         Events.Raise(f.ToRoomEvent());
     }
@@ -1182,5 +1184,6 @@ public sealed partial class MobWorld
         ClearHazards(f.Map);
         _cpapFights.Remove(f.Map);
         Events.Raise(new BossStateEvent(f.Map, 0, 0, BossFlags: 0));
+        Events.Raise(f.ToRoomEvent());
     }
 }

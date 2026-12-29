@@ -1,0 +1,12 @@
+{
+  "MobId": 8500022,
+  "MesoMin": 0,
+  "MesoMax": 0,
+  "Items": [
+    { "Item": 1022277, "Chance": 0.03, "Count": 1 },
+    { "Item": 4001928, "Chance": 1, "Count": 1, "SplitPrice": 132250000 },
+    { "Item": 2000005, "Chance": 1, "Count": 25 },
+    { "Item": 2433103, "Chance": 1, "Count": 5 },
+    { "Item": 4021031, "Chance": 0.5, "Count": 1 }
+  ]
+}

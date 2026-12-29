@@ -30,6 +30,8 @@ public static class PapulatusData
 
     public const int CrackedPieceItemId = 4031179; // Piece of Cracked Dimension (ETC)
     public const int PapulatusMarkId = 1022277;    // Eye Decoration (Ay, Set 462)
+    public const int WeeklyCrystalId = 4001928;    // Weekly Intense Power Crystal
+    public const long WeeklyCrystalPrice = 132_250_000L; // GMS v273 Heroic 5x
 
     public const int TimeLimitMs = 20 * 60 * 1000;        // 20 minutes (Wiki Chaos)
     public const int MaxDeaths = 5;                       // 5 death counts (Wiki Chaos)
