@@ -316,7 +316,8 @@ public partial class MushTownGame
             // Hide Von Bon's Reactor 1058017 / Queen's Reactor 1058019 / Vellum's Reactor 1058021 once the boss has been summoned.
             if ((_mapSession.Id == CraData.VonBonMap && _bossStage > 0 && r.Reactor.Id == CraData.VonBonReactor)
                 || (_mapSession.Id == CraData.QueenMap && _bossStage > 0 && r.Reactor.Id == CraData.QueenReactor)
-                || (_mapSession.Id == CraData.VellumMap && _bossStage > 0 && r.Reactor.Id == CraData.VellumReactor)) continue;
+                || (_mapSession.Id == CraData.VellumMap && _bossStage > 0 && r.Reactor.Id == CraData.VellumReactor)
+                || (_mapSession.Id == PapulatusData.BattleMap && (_bossFlags & PapulatusData.FlagReactorHidden) != 0 && r.Reactor.Id == PapulatusData.ReactorId)) continue;
             if (r.CurrentFrame is not { } f) continue;
             DrawTexture(f.Image, r.Reactor.X + f.Dx, r.Reactor.Y + f.Dy, r.Reactor.Flip);
         }

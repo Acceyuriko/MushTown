@@ -1177,4 +1177,33 @@ public partial class MushTownGame
         var box = equip.SlotBoxScreen("ring1");
         _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
     }
+
+    // --shot pose helper for CPAP-1 verification screenshots (logs/cpap-1/).
+    private void PosePapulatusShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("cpap1-", StringComparison.Ordinal)) return;
+        if (_mapSession.Id == PapulatusData.LobbyMap && name.Contains("lobby", StringComparison.Ordinal))
+        {
+            _mover.X = -60;
+            _mover.Y = -544;
+            SnapCamera();
+            return;
+        }
+        if (_mapSession.Id != PapulatusData.BattleMap) return;
+        if (name.Contains("orb", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(901, PapulatusData.OrbMob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.OrbMaxHp, PapulatusData.OrbMaxHp, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.OrbMob, 0, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
+        }
+        else if (name.Contains("p1", StringComparison.Ordinal))
+        {
+            ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp, false, "stand", 0);
+            ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase1Mob, 1, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
+        }
+        _mover.X = -220;
+        _mover.Y = PapulatusData.GroundY;
+        SnapCamera();
+    }
 }

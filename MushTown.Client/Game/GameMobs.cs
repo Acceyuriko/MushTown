@@ -1067,6 +1067,13 @@ public partial class MushTownGame
             int stage = cpb?.BossStage ?? 0;
             ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, stage), 0));
         }
+        else if (_mapSession.Id == PapulatusData.BattleMap && _mapSession.Local!.JoinRoom(_mapSession.Id, 0) != null)
+        {
+            var cpap = _mapSession.Local.PapulatusFightOf(_mapSession.Id);
+            int bossId = cpap?.BossMobId ?? 0;
+            int stage = cpap?.BossStage ?? 0;
+            ApplyBossState(_mapSession.Local.StateFor(new BossStateEvent(_mapSession.Id, bossId, stage, BossFlags: cpap?.BossFlags ?? 0), 0));
+        }
         foreach (var s in _mapSession.Local!.MobsOn(_mapSession.Id))
             ApplySpawnFull(s.Uid, s.Mob, s.X, s.Y, s.MaxHp, s.Hp, s.FacingRight, s.FirstAction, s.RegenElapsedMs);
         foreach (var d in _mapSession.Local!.DropsOn(_mapSession.Id))

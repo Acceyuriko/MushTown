@@ -202,6 +202,45 @@ public static partial class Export
             && ExportBossParty(etc, ui, str, outDir, MapIds);
     }
 
+    // Chaos Papulatus data & art only (CPAP-1): lobby 220080000, battle 220080300,
+    // mobs 8500020..022/8500003..004/8500007..008/8500013..015, reactors 2201004/2208005..011,
+    // Etc/BossPapulatus.img dynamic parts, ObtacleAtom 60/61, MobSkill 241/176 effects,
+    // Papulatus Mark 1022277 (art: true), ETC 4031179, Consume 2437606/607/659..664 (NO 2437478 Soul Shard, NO Cubes).
+    public static bool RunChaosPapulatus(string outDir)
+    {
+        var baseRoot = WzRoot.LoadBase(ExporterPaths.DataDir, packs: true);
+        var str = WzRoot.LoadCategory(ExporterPaths.DataDir, "String");
+        var npc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Npc");
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var etc = WzRoot.LoadCategory(ExporterPaths.DataDir, "Etc");
+        var saved = new HashSet<string>();
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in PapulatusData.AllMaps)
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        foreach (int mobId in PapulatusMobIds)
+            if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
+        var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
+        var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
+        return ExportPapulatusData(baseRoot, etc, outDir, saved)
+            && ExportPapulatusItems(baseRoot, str, outDir, saved)
+            && ExportSets(etc, item, str, chara, outDir)
+            && ExportBossUi(ui, etc, str, outDir)
+            && ExportBossParty(etc, ui, str, outDir, MapIds);
+    }
+
     // Gollux data & art only (T-20261223102905): lobby 863010000 (out00 return portal + 4 NPCs),
     // head battle map 863010600 (5 footholds, 4 hidden portals, 15s potion CD), reward map 863010700
     // (raw data + art only; no reward exit/drop logic yet), mobs 9390600..602 / 9390620..623 / 9601461 / 9601462 / 9601463,
@@ -472,6 +511,14 @@ public static partial class Export
                 return;
             }
         }
+        foreach (int mobId in PapulatusMobIds)
+        {
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: true, ui: ui))
+            {
+                Environment.ExitCode = 1;
+                return;
+            }
+        }
         if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportCygnusEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
         {
             Environment.ExitCode = 1;
@@ -495,6 +542,11 @@ public static partial class Export
             return;
         }
         if (!ExportBossParty(etc, ui, str, outDir, MapIds))
+        {
+            Environment.ExitCode = 1;
+            return;
+        }
+        if (!ExportPapulatusData(baseRoot, etc, outDir, saved) || !ExportPapulatusItems(baseRoot, str, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;

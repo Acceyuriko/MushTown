@@ -129,9 +129,18 @@ internal static class BossPreloadCatalog
         AtomEffects: Array.Empty<string>()
     );
 
+    internal static readonly BossPreloadManifest ChaosPapulatus = new(
+        Key: "cpap",
+        Maps: new[] { PapulatusData.BattleMap },
+        MobIds: PapulatusData.MobIds,
+        EffectSheets: Array.Empty<string>(),
+        DebuffEffects: Array.Empty<string>(),
+        AtomEffects: Array.Empty<string>()
+    );
+
     internal static readonly BossPreloadManifest[] All =
     {
-        Zakum, Gollux, Pierre, VonBon, Queen, Vellum, Cygnus, PrincessNo, ChaosPinkBean,
+        Zakum, Gollux, Pierre, VonBon, Queen, Vellum, Cygnus, PrincessNo, ChaosPinkBean, ChaosPapulatus,
     };
 
     internal static BossPreloadManifest? ForMap(int mapId)

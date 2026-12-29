@@ -70,6 +70,7 @@ public partial class MushTownGame
         (CygnusData.Family, CygnusData.NormalDifficulty, CygnusData.BattleMap),
         (PrincessNoData.Family, PrincessNoData.NormalDifficulty, PrincessNoData.WaitingMap),
         (PinkBeanData.Family, PinkBeanData.ChaosDifficulty, PinkBeanData.BattleMap),
+        (PapulatusData.Family, PapulatusData.ChaosDifficulty, PapulatusData.BattleMap),
         (16, 2, GolluxHeartMap),
     };
 

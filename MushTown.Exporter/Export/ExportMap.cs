@@ -340,6 +340,8 @@ public static partial class Export
         if (mapId == PrincessNoData.BattleMap) map.Info.BossMobId = PrincessNoData.BossMob;
         // Chaos Pink Bean battle map (270051100) has no WZ info/bossMobID; set ground body (8820212).
         if (mapId == PinkBeanData.BattleMap) map.Info.BossMobId = PinkBeanData.BodyMob;
+        // Chaos Papulatus battle map (220080300) has no WZ info/bossMobID; set Phase 1 clock robot (8500021).
+        if (mapId == PapulatusData.BattleMap) map.Info.BossMobId = PapulatusData.Phase1Mob;
         map.Info.FieldType = Int(info, "fieldType", 0);
         map.Info.ForcedReturn = Int(info, "forcedReturn", 0);
         map.Info.ReviveCurFieldOfNoTransfer = Flag(info, "ReviveCurFieldOfNoTransfer");
@@ -562,6 +564,7 @@ public static partial class Export
                         || (mapId == CygnusData.LobbyMap && pn == "out00")
                         || (mapId == PrincessNoData.LobbyMap && pn == "out00")
                         || (mapId == PinkBeanData.LobbyMap && pn == "out00")
+                        || (mapId == PapulatusData.LobbyMap && pn is "out00" or "out01")
                 };
                 if ((item.Return || item.Tm != PortalRules.NoTarget || (mapId == GolluxLobbyMap && pn == "in01") || CraData.PortalFamily(mapId, pn) != 0 || CygnusData.PortalFamily(mapId, pn) != 0)
                     && !ExportPortalArt(root, mapId, p, item, outDir, saved))
@@ -611,6 +614,12 @@ public static partial class Export
                         Console.WriteLine($"map {mapId}: skipping static placeholder statue mob {mobId}");
                         continue;
                     }
+                    if (mapId == PapulatusData.BattleMap && !Mobs.ContainsKey(mobId))
+                    {
+                        // Scripted Chaos Papulatus adds (8500003/8500004 etc.) are spawned by fight phases in CPAP-2..5, not generic life loop.
+                        Console.WriteLine($"map {mapId}: skipping scripted life mob {mobId}");
+                        continue;
+                    }
                     if (!Mobs.ContainsKey(mobId))
                     {
                         Console.WriteLine($"map {mapId}: bad or unexported life mob '{Str(l, "id")}'");
@@ -646,8 +655,8 @@ public static partial class Export
                 }
             }
 
-        // reactors: Chaos Zakum altar (type 100 item drop) and CRA battle maps (type 9 click/hit reactors).
-        if ((mapId == ZakumChaosMap || (CraData.IsBattleMap(mapId) && scene.Nodes["reactor"] is { Nodes.Count: > 0 }))
+        // reactors: Chaos Zakum altar (type 100 item drop), CRA battle maps (type 9 click/hit reactors), and Chaos Papulatus (2201004 + visual 2208005..011).
+        if ((mapId == ZakumChaosMap || mapId == PapulatusData.BattleMap || (CraData.IsBattleMap(mapId) && scene.Nodes["reactor"] is { Nodes.Count: > 0 }))
             && !ExportReactors(root, scene, map, outDir, saved))
             return null;
 
@@ -892,16 +901,17 @@ public static partial class Export
             int evState = ev == null ? -1 : Int(ev, "state", -1);
             bool isItemReactor = evType == 100 && evState == 1;
             bool isHitReactor = CraData.IsBattleMap(map.MapId) && evType == 9 && evState >= 1;
-            if (!isItemReactor && !isHitReactor)
+            bool isVisualReactor = map.MapId == PapulatusData.BattleMap && PapulatusData.IsVisualReactor(id);
+            if (!isItemReactor && !isHitReactor && !isVisualReactor)
             {
                 Console.WriteLine($"map {map.MapId}: reactor {id}: unsupported stage-0 event (type {evType}, state {evState})");
                 return false;
             }
-            var lt = Vec(ev, "lt");
-            var rb = Vec(ev, "rb");
+            var lt = isVisualReactor ? null : Vec(ev, "lt");
+            var rb = isVisualReactor ? null : Vec(ev, "rb");
             int itemId = isItemReactor ? Int(ev, "0") : 0;
             int count = isItemReactor ? Int(ev, "1") : 0;
-            if (lt == null || rb == null || (isItemReactor && (itemId <= 0 || count <= 0)))
+            if (!isVisualReactor && (lt == null || rb == null || (isItemReactor && (itemId <= 0 || count <= 0))))
             {
                 Console.WriteLine($"map {map.MapId}: reactor {id}: bad event (item {itemId}, count {count})");
                 return false;
@@ -916,12 +926,22 @@ public static partial class Export
                 Flip = flip,
                 ItemId = itemId,
                 Count = count,
-                LtX = lt.X,
-                LtY = lt.Y,
-                RbX = rb.X,
-                RbY = rb.Y
+                LtX = lt?.X ?? 0,
+                LtY = lt?.Y ?? 0,
+                RbX = rb?.X ?? 0,
+                RbY = rb?.Y ?? 0
             };
-            foreach (Wz_Node child in stage0!.Nodes)
+            if (stage0 == null)
+            {
+                if (isVisualReactor)
+                {
+                    Console.WriteLine($"map {map.MapId}: visual reactor {id}: no stage0, skipped");
+                    continue;
+                }
+                Console.WriteLine($"map {map.MapId}: reactor {id}: no stage0");
+                return false;
+            }
+            foreach (Wz_Node child in stage0.Nodes)
             {
                 if (child.Text == "event") continue;
                 var (png, origin) = WzNodeUtil.ReadCanvas(root, child);
@@ -945,6 +965,11 @@ public static partial class Export
             }
             if (item.Frames.Count == 0)
             {
+                if (isVisualReactor)
+                {
+                    Console.WriteLine($"map {map.MapId}: visual reactor {id}: stage 0 has no real canvas, skipped");
+                    continue;
+                }
                 Console.WriteLine($"map {map.MapId}: reactor {id}: stage 0 has no real canvas");
                 return false;
             }

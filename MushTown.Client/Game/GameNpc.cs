@@ -87,6 +87,11 @@ public partial class MushTownGame
             _bossEnterWindow.OpenForFamily(PinkBeanData.Family);
             return;
         }
+        if (npcId == PapulatusData.LobbyNpc && _mapSession.Id == PapulatusData.LobbyMap)
+        {
+            _bossEnterWindow.OpenForFamily(PapulatusData.Family);
+            return;
+        }
         if (_shops.TryGetValue(npcId, out var shop) && shop.Direct && NpcQuestIcon(npcId) is not (0 or 2))
         {
             OpenShop(npcId);

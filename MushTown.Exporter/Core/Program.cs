@@ -11,6 +11,7 @@ using MushTown.Exporter;
 //   spinebake [id|all]                       bake ClassSelect rigs to assets/spine/
 //   spineboss [id|all|scan] [OutDir]         export one 2.1 Boss rig, the BossSpineIds set, or scan every mob rig
 //   cra      [OutDir]                        export CRA lobby/5 battle maps, 14 mobs (finalmaxHP), 3 reactors, Bgm29/Mob SFX, MobSkills, and boss UI
+//   cpap     [OutDir]                        export Chaos Papulatus lobby/battle maps, mobs, reactors, BossPapulatus parts, items (no Soul Shard), and boss UI
 //   gollux   [OutDir]                        export Gollux lobby/head/reward maps, mobs 9390600..602/620..623/9601461/9601462/9601463, BGM, and boss UI
 //   zakum    [OutDir]                        export Chaos Zakum map 280030000, body/arms/summons, and assets/mobskill.json
 //   uipng    [Category] <node-path> <out.png>   save one canvas as png
@@ -343,6 +344,10 @@ switch (cmd)
 
     case "cpb":
         Environment.ExitCode = Export.RunChaosPinkBean(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "cpap":
+        Environment.ExitCode = Export.RunChaosPapulatus(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "medaltags":

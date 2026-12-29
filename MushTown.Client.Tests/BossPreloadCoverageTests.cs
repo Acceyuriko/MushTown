@@ -21,7 +21,7 @@ public sealed class BossPreloadCoverageTests
     {
         string assets = Path.Combine(RepoRoot(), "assets");
         CollectionAssert.AreEquivalent(
-            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus", "pno", "cpb" },
+            new[] { "zakum", "gollux", "pierre", "vonbon", "queen", "vellum", "cygnus", "pno", "cpb", "cpap" },
             BossPreloadCatalog.All.Select(m => m.Key).ToArray());
 
         // Every ImplementedBoss battle map must map to a manifest.
@@ -47,6 +47,7 @@ public sealed class BossPreloadCoverageTests
         CollectionAssert.IsSubsetOf(CygnusData.MobIds, BossPreloadCatalog.Cygnus.MobIds);
         CollectionAssert.IsSubsetOf(PrincessNoData.MobIds, BossPreloadCatalog.PrincessNo.MobIds);
         CollectionAssert.IsSubsetOf(PinkBeanData.MobIds, BossPreloadCatalog.ChaosPinkBean.MobIds);
+        CollectionAssert.IsSubsetOf(PapulatusData.MobIds, BossPreloadCatalog.ChaosPapulatus.MobIds);
         CollectionAssert.IsSubsetOf(
             new[] { 9390600, 9390601, 9390602, 9390620, 9390621, 9390622, 9390623, 9601462 },
             BossPreloadCatalog.Gollux.MobIds);

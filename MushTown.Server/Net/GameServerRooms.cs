@@ -200,6 +200,20 @@ public sealed partial class GameServer
             created.IsPinkBeanRoom = true;
             return (created, map == PinkBeanData.BattleMap);
         }
+        if (map == PapulatusData.BattleMap)
+        {
+            if (joined == null && client.World != _mobs && client.World.IsPapulatusRoom)
+                return (client.World, false);
+            if (joined is { } joinCpap)
+            {
+                var found = Worlds().FirstOrDefault(w => w.Number == joinCpap) ?? _mobs.NewRoom(joinCpap);
+                found.IsPapulatusRoom = true;
+                return (found, false);
+            }
+            var created = _mobs.NewRoom(++_roomNumber);
+            created.IsPapulatusRoom = true;
+            return (created, true);
+        }
         if (joined is not { } number) return (_mobs.NewRoom(++_roomNumber), true);
         return (Worlds().FirstOrDefault(w => w.Number == number) ?? _mobs.NewRoom(number), false);
     }

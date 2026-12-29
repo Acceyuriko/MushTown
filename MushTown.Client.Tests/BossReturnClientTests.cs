@@ -137,7 +137,7 @@ public sealed class BossReturnClientTests
         var party = game.BossParty;
         Assert.AreEqual(39, party.Families.Count, "the examined WZ table still has all 39 families");
         var rows = MushTownGame.ImplementedFamilies(party);
-        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 11, 12, 16, 18 }, rows.Select(f => f.Id).ToArray(), "Zakum, CRA four bosses, Chaos Pink Bean, Cygnus Normal, Gollux, and Princess No have an implemented difficulty; the rest stay hidden");
+        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 11, 12, 16, 18, 22 }, rows.Select(f => f.Id).ToArray(), "Zakum, CRA four bosses, Chaos Pink Bean, Cygnus Normal, Gollux, Princess No, and Chaos Papulatus have an implemented difficulty; the rest stay hidden");
 
         var zakum = party.Family(1)!;
         CollectionAssert.AreEqual(new[] { 3 }, MushTownGame.ImplementedDifficulties(zakum).Select(d => d.Difficulty).ToArray());
@@ -150,7 +150,7 @@ public sealed class BossReturnClientTests
         Assert.AreEqual("Hard 180", BossWindow.LevelLine(gollux));
 
         var window = TestGame.Get<BossWindow>(game, "_bossWindow");
-        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 11, 12, 16, 18 }, window.Rows.Select(f => f.Id).ToArray());
+        CollectionAssert.AreEquivalent(new[] { 1, 4, 5, 6, 7, 11, 12, 16, 18, 22 }, window.Rows.Select(f => f.Id).ToArray());
         Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "a fresh window opens on Zakum Chaos");
         window.PoseForShot(1);
         Assert.AreEqual(3, window.SelectedDifficulty!.Difficulty, "the boss shot poses on Chaos");

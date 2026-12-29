@@ -72,6 +72,9 @@ public static partial class Export
     // Chaos Pink Bean mobs (CPB-1): throne 8820100, 5 terminal statues, ground body 8820212, mini beans.
     public static readonly int[] PinkBeanMobIds = PinkBeanData.MobIds;
 
+    // Chaos Papulatus mobs (CPAP-1): orb 8500020, P1 8500021, P2 8500022, darkstars/timers/mirror/crack/laser.
+    public static readonly int[] PapulatusMobIds = PapulatusData.MobIds;
+
     // Wiki-verified Chaos Zakum and Hard Gollux HP overrides (user decisions
     // 2026-12-20 / 2026-12-23; WZ stores Int32-capped Zakum HP and Easy Gollux HP).
     private static readonly Dictionary<int, long> MobHpOverrides = new()
@@ -97,14 +100,19 @@ public static partial class Export
         [PinkBeanData.ArielMob] = PinkBeanData.ArielMaxHp,
         [PinkBeanData.BodyMob] = PinkBeanData.BodyPhaseHps[0], // Phase 1 HP; CPB-3 chains 12.6B / 23.1B / 33.6B
         [PinkBeanData.ChaosMiniBeanMob] = PinkBeanData.MiniBeanMaxHp,
+        [PapulatusData.OrbMob] = PapulatusData.OrbMaxHp,
+        [PapulatusData.Phase1Mob] = PapulatusData.Phase1MaxHp, // [未核实] Wiki Chaos 259.686B (WZ finalmaxHP stores 504B on both phases)
+        [PapulatusData.Phase2Mob] = PapulatusData.Phase2MaxHp, // [未核实] Wiki Chaos 86.562B
     };
 
-    // Wiki-verified Hellux level and PDR/MDR overrides (WZ 271 stores Easy Lv180, 10%).
+    // Wiki-verified Hellux and Chaos Papulatus level and PDR/MDR overrides.
     private static readonly Dictionary<int, (int Level, double Def, double MDef)> MobStatOverrides = new()
     {
         [9390600] = (190, 1.50, 1.50),
         [9390601] = (190, 1.50, 1.50),
         [9390602] = (190, 1.50, 1.50),
+        [PapulatusData.Phase1Mob] = (PapulatusData.BossLevel, PapulatusData.BossDef, PapulatusData.BossDef),
+        [PapulatusData.Phase2Mob] = (PapulatusData.BossLevel, PapulatusData.BossDef, PapulatusData.BossDef),
     };
 
     public static long ResolveMaxHp(int mobId, long wzMaxHp) =>
@@ -185,6 +193,24 @@ public static partial class Export
             && int.TryParse(linkText, out int linkId)
             && mob.Find($"Mob/{linkId:D7}.img") is { } linkedImg)
             frameImg = linkedImg;
+        bool IsActionMeta(string actName, string childName) =>
+            childName is "info" or "zigzag" or "repeat" or "repeatFrameTime" or "repeatFrameIdx" or "speak" or "desc"
+            || (childName == "hit" && actName.StartsWith("skill", StringComparison.Ordinal) && PapulatusMobIds.Contains(mobId));
+        bool badMeta = false;
+        foreach (Wz_Node action in frameImg.Nodes)
+        {
+            if (action.Text == "info") continue;
+            foreach (Wz_Node f in action.Nodes)
+            {
+                if (IsActionMeta(action.Text, f.Text)) continue; // action metadata, not a frame
+                if (!int.TryParse(f.Text, out _))
+                {
+                    Console.WriteLine($"mob {mobId} {action.Text}: non-frame child {f.Text}");
+                    badMeta = true;
+                }
+            }
+        }
+        if (badMeta) return false;
         foreach (Wz_Node action in frameImg.Nodes)
         {
             if (action.Text == "info") continue;
@@ -196,13 +222,8 @@ public static partial class Export
             var frames = new List<(int key, Wz_Node node)>();
             foreach (Wz_Node f in action.Nodes)
             {
-                if (f.Text is "info" or "zigzag" or "repeat" or "repeatFrameTime" or "speak") continue; // action metadata, not a frame
-                if (!int.TryParse(f.Text, out int key))
-                {
-                    Console.WriteLine($"mob {mobId} {action.Text}: non-frame child {f.Text}");
-                    return false;
-                }
-                frames.Add((key, f));
+                if (IsActionMeta(action.Text, f.Text)) continue; // action metadata, not a frame
+                frames.Add((int.Parse(f.Text), f));
             }
             int i = 0;
             foreach ((int _, Wz_Node f) in frames.OrderBy(t => t.key))
@@ -212,6 +233,11 @@ public static partial class Export
                 var (png, origin) = WzNodeUtil.ReadCanvas(mob, f);
                 if (png == null || origin == null)
                 {
+                    if (PapulatusMobIds.Contains(mobId))
+                    {
+                        Console.WriteLine($"mob {mobId} {action.Text} frame {f.Text}: no png or origin, skipped");
+                        continue;
+                    }
                     Console.WriteLine($"mob {mobId} {action.Text} frame {f.Text}: no png or origin");
                     return false;
                 }
@@ -229,6 +255,11 @@ public static partial class Export
             }
             if (outAction.Frames.Count == 0)
             {
+                if (PapulatusMobIds.Contains(mobId))
+                {
+                    Console.WriteLine($"mob {mobId} {action.Text}: no frames, skipped");
+                    continue;
+                }
                 Console.WriteLine($"mob {mobId} {action.Text}: no frames");
                 return false;
             }
@@ -239,6 +270,37 @@ public static partial class Export
         // CRA reward chests (8900003 Pierre, 8920006 Queen) have no hit1 action in WZ; alias stand so client LoadMob stays uniform.
         if (mobId is 8900003 or 8920006 && !data.Actions.Any(a => a.Name == "hit1") && data.Actions.FirstOrDefault(a => a.Name == "stand") is { } chestStand)
             data.Actions.Add(new MobAction { Name = "hit1", Frames = chestStand.Frames.ToList() });
+        // Papulatus orbs/helpers (e.g. 8500020 orb, 8500014/8500015 helpers) may lack frames or actions in WZ; alias or write a 1x1 transparent placeholder with a log line.
+        if (PapulatusMobIds.Contains(mobId))
+        {
+            var fallback = data.Actions.FirstOrDefault(a => a.Name == "stand")
+                ?? data.Actions.FirstOrDefault(a => a.Name == "fly")
+                ?? data.Actions.FirstOrDefault(a => a.Name == "move");
+            if (fallback == null)
+            {
+                if (mobId != PapulatusData.LaserExplosionMob)
+                {
+                    Console.WriteLine($"mob {mobId}: no valid action frames");
+                    return false;
+                }
+                string phRel = $"mob/{mobId}/placeholder.png";
+                string phPath = Path.Combine(outDir, phRel);
+                if (saved.Add(phRel))
+                {
+                    Directory.CreateDirectory(Path.GetDirectoryName(phPath)!);
+                    File.WriteAllBytes(phPath, Convert.FromBase64String("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII="));
+                }
+                fallback = new MobAction { Name = data.Idle, Frames = new() { new MobFrame { Image = phRel, Delay = 180 } } };
+                Console.WriteLine($"mob {mobId}: no valid action frames, writing 1x1 transparent placeholder");
+                data.Actions.Add(fallback);
+            }
+            foreach (string need in new[] { data.Idle, "hit1", "die1" }.Distinct())
+                if (!data.Actions.Any(a => a.Name == need))
+                {
+                    Console.WriteLine($"mob {mobId}: missing {need}, aliasing '{fallback.Name}'");
+                    data.Actions.Add(new MobAction { Name = need, Frames = fallback.Frames.ToList() });
+                }
+        }
         // W8 plays the idle (stand, move, or fly), hit1 (flinch), die1 (death); W12 AI drives move.
         foreach (string need in new[] { "hit1", "die1" })
             if (!data.Actions.Any(a => a.Name == need))
@@ -252,7 +314,8 @@ public static partial class Export
             return false;
         }
         // The touch box: lt/rb on the idle action's first frame. A frame without them: no box written.
-        var first = WzNodeUtil.ResolveUol(frameImg.Nodes[data.Idle].Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).MinBy(n => int.Parse(n.Text)));
+        var idleFirst = frameImg.Nodes[data.Idle]?.Nodes.Cast<Wz_Node>().Where(n => int.TryParse(n.Text, out _)).MinBy(n => int.Parse(n.Text));
+        var first = idleFirst == null ? null : WzNodeUtil.ResolveUol(idleFirst);
         if (Vec(first, "lt") is { } lt && Vec(first, "rb") is { } rb) data.TouchBox = new MobTouchBox(lt.X, lt.Y, rb.X, rb.Y);
         Console.WriteLine($"mob {mobId}: " +
             string.Join(", ", data.Actions.Select(a => $"{a.Name} x{a.Frames.Count}")));
@@ -426,7 +489,7 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
-            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId) || PinkBeanMobIds.Contains(data.MobId)))
+            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId) || PinkBeanMobIds.Contains(data.MobId) || PapulatusMobIds.Contains(data.MobId)))
             {
                 var effects = new List<MobAction>();
                 var hits = new List<MobAction>();

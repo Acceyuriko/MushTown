@@ -114,6 +114,7 @@ public static partial class Export
         new GearRow(@"Accessory\01162025.img", null, false),
         new GearRow(@"Accessory\01132272.img", null, false),
         new GearRow(@"Accessory\01022232.img", null, true),
+        new GearRow(@"Accessory\01022277.img", null, true),
         new GearRow(@"Cap\01003621.img", null, true),
         new GearRow(@"Longcoat\01052526.img", BeginnerLongcoat, true),
         new GearRow(@"Cap\01003715.img", null, false),
