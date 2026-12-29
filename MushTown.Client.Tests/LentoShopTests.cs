@@ -302,7 +302,7 @@ public class LentoShopTests
         Buy(game, ItemData.StarterTotem1);
         var piece = chara.GearBag!.Single(p => p?.ItemId == ItemData.StarterTotem1)!;
         Assert.IsTrue(Progression.WearPiece(chara, piece.Uid, game.Items));
-        Assert.AreEqual(1, chara.Gear!.Single().TotemBox);
+        Assert.AreEqual(1, chara.Gear!.Single().SlotBox);
     }
 
     [TestMethod]

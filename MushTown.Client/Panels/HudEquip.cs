@@ -1020,12 +1020,13 @@ public sealed class EquipWindow : UiWindow
         return null;
     }
 
-    // A worn totem in hand dropped on a totem box of this (front) window moves there; the totem that sits there takes its old box. A drop on its own box, or anywhere else, is not this: false.
+    // A worn multi-slot piece (ring, pendant, totem) in hand dropped on another box of the same group moves there; the piece that sits there takes its old box. A drop on its own box, another group, or anywhere else, is not this: false.
     internal bool DropTotem(int gx, int gy)
     {
-        if (!TotemShown || !_game.WornHeld || _game.Chara is not { } chara
-            || SlotAt(gx, gy) is not { } box || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host
-            || !Progression.MoveTotem(chara, _game.WornHeldUid, EquipSlots.TotemNumber(box))) return false; // MoveTotem refuses box 0 (a box that is no totem box)
+        if (!EquipmentPage || !_game.WornHeld || _game.Chara is not { } chara
+            || SlotAt(gx, gy) is not { } box || MushTownGame.RootOf(Scene.TopAt(gx, gy)) != Host) return false;
+        if (EquipSlots.MultiBoxInfo(box).Slot == "To" && !TotemShown) return false;
+        if (!Progression.MoveSlotPiece(chara, _game.WornHeldUid, box, _game.Items)) return false;
         _game.ClearWornHand();
         _game.GearChanged();
         return true;

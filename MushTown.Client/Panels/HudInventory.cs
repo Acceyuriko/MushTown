@@ -160,7 +160,18 @@ public partial class MushTownGame
         if (RootOf(_uiScene.TopAt(gx, gy)) != window.Host) return false;
         if (window.SlotAt(gx, gy) is not { } slot
             || !EquipSlots.Accepts(slot, _hand.Id, _items)) return false;
-        if (Chara is not { } chara || !Progression.WearPiece(chara, _hand.Uid, _items, EquipSlots.TotemNumber(slot))) return false; // a totem goes into the box it was dropped on
+        if (Chara is not { } chara) return false;
+        int box = EquipSlots.BoxNumber(_items[_hand.Id].Slot, slot);
+        if (!Progression.TryWearPiece(chara, _hand.Uid, _items, out var reason, box))
+        {
+            if (reason == Progression.DuplicateEquipText)
+            {
+                LogEvent(reason);
+                _hand.Return();
+                return true; // swallow the click so it does not pick up the worn item underneath
+            }
+            return false;
+        }
         FinishWornDrop();
         return true;
     }
@@ -873,6 +884,11 @@ public partial class MushTownGame
         else if (act == HandAct.SitChair)
         {
             SitOnChair(id);
+            PlaySfx("click");
+        }
+        else if (act == HandAct.WearDuplicate)
+        {
+            LogEvent(Progression.DuplicateEquipText);
             PlaySfx("click");
         }
     }

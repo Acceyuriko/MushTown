@@ -350,7 +350,7 @@ public partial class MushTownGame
         if (DropPetPotion(gx, gy)) { PlaySfx("click"); return; } // a carried auto-potion dropped outside its box cancels
         if (DropIntoEnhance(gx, gy)) { PlaySfx("click"); return; }
         if (WindowFor(HotkeyAction.Equip) is EquipWindow skins && skins.DropDamageSkin(gx, gy)) { PlaySfx("click"); return; }
-        if (WindowFor(HotkeyAction.Equip) is EquipWindow totem && totem.DropTotem(gx, gy)) { PlaySfx("click"); return; } // a worn totem dropped on another totem box moves there
+        if (WindowFor(HotkeyAction.Equip) is EquipWindow totem && totem.DropTotem(gx, gy)) { PlaySfx("click"); return; } // a worn ring/pendant/totem dropped on another box of its group moves there
         if (WindowFor(HotkeyAction.Equip) is EquipWindow worn && worn.TakeOffByDoubleClick(gx, gy)) return; // a double click on a worn box takes it off
         if (DropWornHeld(gx, gy)) return;
         if (WornHeld) { ClearWornHand(); return; } // the click put the worn piece back

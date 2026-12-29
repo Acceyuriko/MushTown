@@ -29,6 +29,7 @@ public enum HandAct
     PetGearTakenBack, // the pet's equipment came off into the CASH cell that was clicked
     PetPotionCleared, // a carried auto-potion was dropped on the bag: registration cleared, the bottle count unchanged
     SitChair, // a chair in Set-up was double-clicked: sit down (or stand up if already sitting on it)
+    WearDuplicate, // the same ItemId is already worn in another slot
 }
 
 // One item in the hand (MapleStory pick-up/drop, not press-drag).
@@ -234,8 +235,8 @@ public sealed class CarryHand
 
     private HandAct WearHeld(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs)
     {
-        if (!Progression.WearPiece(chara, Uid, defs)) return HandAct.None;
-        return HandAct.Wore;
+        if (Progression.TryWearPiece(chara, Uid, defs, out var reason)) return HandAct.Wore;
+        return reason == Progression.DuplicateEquipText ? HandAct.WearDuplicate : HandAct.None;
     }
 
     private void Arm(string cell, int id, int index, double nowMs)

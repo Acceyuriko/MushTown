@@ -36,7 +36,7 @@ public sealed class TotemTests
     {
         var defs = Defs();
         var chara = new CharaSlot().Wear(Arthur, Flash, Beryl);
-        for (int i = 0; i < 3; i++) chara.Gear![i].TotemBox = 3 - i; // the pieces say where they sit: the boxes follow them, not the order of the list
+        for (int i = 0; i < 3; i++) chara.Gear![i].SlotBox = 3 - i; // the pieces say where they sit: the boxes follow them, not the order of the list
 
         CollectionAssert.AreEqual(new[] { ("totem3", Arthur), ("totem2", Flash), ("totem1", Beryl) }, EquipSlots.Worn(chara, defs));
         Assert.IsTrue(EquipSlots.Accepts("totem1", Arthur, defs) && EquipSlots.Accepts("totem2", Arthur, defs) && EquipSlots.Accepts("totem3", Arthur, defs), "a totem fits every totem box");
@@ -50,7 +50,7 @@ public sealed class TotemTests
         var defs = Defs();
         var chara = new CharaSlot { Name = "hero" }.Bag(Arthur, Flash, Beryl, 1202139);
         int Uid(int id) => chara.GearBag!.First(p => p?.ItemId == id)!.Uid;
-        int Box(int id) => chara.Gear!.First(p => p.ItemId == id).TotemBox;
+        int Box(int id) => chara.Gear!.First(p => p.ItemId == id).SlotBox;
 
         Assert.IsTrue(Progression.WearPiece(chara, Uid(Arthur), defs));
         Assert.IsTrue(Progression.WearPiece(chara, Uid(Flash), defs));
@@ -64,7 +64,7 @@ public sealed class TotemTests
         Assert.AreEqual(2, Box(1202139));
         CollectionAssert.AreEquivalent(new[] { Arthur, 1202139, Beryl }, chara.WornIds());
         Assert.AreEqual(1, chara.BagCount(Flash));
-        Assert.AreEqual(0, chara.GearBag!.First(p => p?.ItemId == Flash)!.TotemBox, "a piece in the bag has no box");
+        Assert.AreEqual(0, chara.GearBag!.First(p => p?.ItemId == Flash)!.SlotBox, "a piece in the bag has no box");
     }
 
     // With all three boxes full and no box named (a double click on a bag totem), the first box is the one that changes.
@@ -79,7 +79,7 @@ public sealed class TotemTests
         Assert.IsTrue(Progression.WearPiece(chara, chara.GearBag!.First(p => p?.ItemId == 1202139)!.Uid, defs));
 
         CollectionAssert.AreEquivalent(new[] { Flash, Beryl, 1202139 }, chara.WornIds());
-        Assert.AreEqual(1, chara.Gear!.First(p => p.ItemId == 1202139).TotemBox);
+        Assert.AreEqual(1, chara.Gear!.First(p => p.ItemId == 1202139).SlotBox);
     }
 
     // A worn totem moved to another box swaps with the totem there; into its own box, or a box number that does not exist, does nothing.
@@ -87,21 +87,21 @@ public sealed class TotemTests
     public void MoveTotem_SwapsWithTheTotemInThatBox()
     {
         var chara = new CharaSlot().Wear(Arthur, Flash, Beryl);
-        for (int i = 0; i < 3; i++) chara.Gear![i].TotemBox = i + 1;
+        for (int i = 0; i < 3; i++) chara.Gear![i].SlotBox = i + 1;
         int arthur = chara.Gear![0].Uid;
 
         Assert.IsTrue(Progression.MoveTotem(chara, arthur, 3));
 
-        Assert.AreEqual(3, chara.Gear[0].TotemBox);
-        Assert.AreEqual(2, chara.Gear[1].TotemBox);
-        Assert.AreEqual(1, chara.Gear[2].TotemBox, "the one that sat in box 3 took box 1");
+        Assert.AreEqual(3, chara.Gear[0].SlotBox);
+        Assert.AreEqual(2, chara.Gear[1].SlotBox);
+        Assert.AreEqual(1, chara.Gear[2].SlotBox, "the one that sat in box 3 took box 1");
         Assert.IsFalse(Progression.MoveTotem(chara, arthur, 3), "its own box");
         Assert.IsFalse(Progression.MoveTotem(chara, arthur, 0));
         Assert.IsFalse(Progression.MoveTotem(chara, arthur, 4));
 
         chara.Gear.RemoveAt(2); // box 1 is free now: a move into it is just a move
         Assert.IsTrue(Progression.MoveTotem(chara, arthur, 1));
-        Assert.AreEqual(1, chara.Gear[0].TotemBox);
+        Assert.AreEqual(1, chara.Gear[0].SlotBox);
     }
 
     // Taking a totem off sends it to the bag with no box.
@@ -109,12 +109,12 @@ public sealed class TotemTests
     public void TakeOffPiece_ClearsTheBox()
     {
         var chara = new CharaSlot { Name = "hero" }.Wear(Arthur);
-        chara.Gear![0].TotemBox = 2;
+        chara.Gear![0].SlotBox = 2;
         Inventory.Ensure(chara);
 
         Assert.IsTrue(Progression.TakeOffPiece(chara, chara.Gear[0].Uid));
 
-        Assert.AreEqual(0, chara.GearBag!.First(p => p?.ItemId == Arthur)!.TotemBox);
+        Assert.AreEqual(0, chara.GearBag!.First(p => p?.ItemId == Arthur)!.SlotBox);
         Assert.AreEqual(0, chara.Gear.Count);
     }
 
@@ -126,7 +126,7 @@ public sealed class TotemTests
         var totems = chara.Gear!.Where(p => EquipSlots.IsTotem(p.ItemId)).ToList();
 
         CollectionAssert.AreEqual(new[] { Arthur, Flash, Beryl }, totems.Select(p => p.ItemId).ToArray());
-        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, totems.Select(p => p.TotemBox).ToArray());
+        CollectionAssert.AreEqual(new[] { 1, 2, 3 }, totems.Select(p => p.SlotBox).ToArray());
         CollectionAssert.AreEqual(new[] { ("totem1", Arthur), ("totem2", Flash), ("totem3", Beryl) },
             EquipSlots.Worn(chara, Defs()).ToArray());
 

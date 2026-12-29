@@ -247,63 +247,96 @@ public static class Progression
         return true;
     }
 
+    public const string DuplicateEquipText = "You cannot equip more than one of the same item.";
+    private static readonly IReadOnlyDictionary<int, ItemData> EmptyDefs = new Dictionary<int, ItemData>();
+
     // Wears one piece from the EQUIP bag (by its Uid). Same slot replaces same slot; an overall
     // occupies the top and bottom area, so it swaps out a top and pants, and a
     // top or pants swaps out an overall. The very pieces move (their Uid and enhancement stay), the old ones into the bag.
-    // True when worn; false when no bag cell holds that Uid or the old pieces would not fit.
-    // totemBox (1 to 3) is the totem box the piece was dropped on; 0 = no box named (a double click): the first free one. A totem takes off only the piece in its box.
-    public static bool WearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs, int totemBox = 0)
+    // True when worn; false when no bag cell holds that Uid, the same ItemId is already worn in another slot, or the old pieces would not fit.
+    // totemBox (1 to slot count) is the multi-slot box (ring/pendant/totem) the piece was dropped on; 0 = no box named (a double click): the first free one.
+    public static bool WearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs, int totemBox = 0) =>
+        TryWearPiece(chara, uid, defs, out _, totemBox);
+
+    public static bool TryWearPiece(CharaSlot chara, int uid, IReadOnlyDictionary<int, ItemData> defs, out string? rejectReason, int totemBox = 0)
     {
+        rejectReason = null;
         if (Inventory.FindBagPiece(chara, uid) is not { } piece) return false;
         if (piece.IsTrace) return false; // an equipment trace cannot be worn: only recovered (T-20261207163806)
         var def = defs[piece.ItemId]; // callers only pass loaded equips (client boot proves their slots)
         chara.Gear ??= new List<EquipPiece>();
-        int box = def.Slot == "To" ? TotemTarget(chara.Gear, totemBox) : 0;
+        EquipSlots.SeatMultiSlots(chara.Gear, defs);
+        bool multi = EquipSlots.IsMultiSlot(def.Slot);
+        int box = multi ? SlotTarget(chara.Gear, def.Slot!, defs, totemBox) : 0;
         var old = Displaced(chara.Gear, def, defs, box);
+        if (chara.Gear.Any(w => !old.Contains(w) && w.ItemId == piece.ItemId))
+        {
+            rejectReason = DuplicateEquipText;
+            return false;
+        }
         // Removing the new piece frees one cell; the old pieces need one each.
         if (Inventory.Used(chara, "equip") - 1 + old.Count > Inventory.Capacity) return false;
         Inventory.RemovePiece(chara, uid);
         foreach (var oldPiece in old)
         {
             chara.Gear.Remove(oldPiece);
-            oldPiece.TotemBox = 0; // in the bag a totem has no box
+            oldPiece.SlotBox = 0; // in the bag a multi-slot piece has no box
             Inventory.AddPiece(chara, oldPiece); // the precheck above guarantees room
         }
-        piece.TotemBox = box;
+        piece.SlotBox = box;
         chara.Gear.Add(piece);
         MedalCollection.Record(chara, piece.ItemId, defs);
         return true;
     }
 
-    // The totem box (1 to 3) a new totem goes to: the asked one, else the first free one, else the first.
-    public static int TotemTarget(IReadOnlyList<EquipPiece> gear, int asked)
+    // The 1-based box a new multi-slot piece (ring/pendant/totem) goes to: the asked one, else the first free one, else box 1.
+    public static int SlotTarget(IReadOnlyList<EquipPiece> gear, string slot, IReadOnlyDictionary<int, ItemData> defs, int asked)
     {
-        if (asked is >= 1 and <= 3) return asked;
-        for (int box = 1; box <= 3; box++)
-            if (!gear.Any(p => p.TotemBox == box && EquipSlots.IsTotem(p.ItemId))) return box;
+        int count = EquipSlots.BoxCount(slot);
+        if (count <= 1) return 0;
+        if (asked >= 1 && asked <= count) return asked;
+        var taken = new HashSet<int>(EquipSlots.EffectiveMultiBoxes(gear, slot, defs).Values);
+        for (int box = 1; box <= count; box++)
+            if (!taken.Contains(box)) return box;
         return 1;
     }
 
+    // The totem box (1 to 3) a new totem goes to: the asked one, else the first free one, else the first.
+    public static int TotemTarget(IReadOnlyList<EquipPiece> gear, int asked) =>
+        SlotTarget(gear, "To", EmptyDefs, asked);
+
     // The worn pieces that wearing an item of this kind takes off (same slot; an overall takes a top and pants, a top or pants takes an overall).
-    // A totem takes off only the totem in its box (totemBox 0 = the first free box, or the first when all are full).
+    // A multi-slot piece (ring/pendant/totem) takes off only the piece in its box (totemBox 0 = the first free box, or the first when all are full).
     public static List<EquipPiece> Displaced(IReadOnlyList<EquipPiece> gear, ItemData def, IReadOnlyDictionary<int, ItemData> defs, int totemBox = 0)
     {
-        if (def.Slot == "To")
+        if (def.Slot != null && EquipSlots.IsMultiSlot(def.Slot))
         {
-            int box = TotemTarget(gear, totemBox);
-            return gear.Where(worn => EquipSlots.IsTotem(worn.ItemId) && worn.TotemBox == box).ToList();
+            int box = SlotTarget(gear, def.Slot, defs, totemBox);
+            var effective = EquipSlots.EffectiveMultiBoxes(gear, def.Slot, defs);
+            return gear.Where(worn => effective.TryGetValue(worn, out int b) && b == box).ToList();
         }
         return gear.Where(worn => defs.TryGetValue(worn.ItemId, out var wd) && SameBodyArea(wd.Slot, def.Slot)).ToList();
     }
 
-    // A worn totem goes to another totem box; the totem that sits there (if any) takes its old box.
-    public static bool MoveTotem(CharaSlot chara, int uid, int box)
+    // A worn multi-slot piece (ring, pendant, totem) moves to another box in the same group; the piece sitting there (if any) takes its old box.
+    public static bool MoveSlotPiece(CharaSlot chara, int uid, string targetBox, IReadOnlyDictionary<int, ItemData> defs)
     {
-        if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece || !EquipSlots.IsTotem(piece.ItemId) || box is < 1 or > 3 || piece.TotemBox == box) return false;
-        if (chara.Gear.FirstOrDefault(p => p != piece && EquipSlots.IsTotem(p.ItemId) && p.TotemBox == box) is { } other) other.TotemBox = piece.TotemBox;
-        piece.TotemBox = box;
+        if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
+        string? slot = EquipSlots.SlotOfPiece(piece, defs);
+        if (slot == null || !EquipSlots.IsMultiSlot(slot)) return false;
+        int box = EquipSlots.BoxNumber(slot, targetBox);
+        if (box == 0) return false;
+        EquipSlots.SeatMultiSlots(chara.Gear, defs);
+        if (piece.SlotBox == box) return false;
+        if (chara.Gear.FirstOrDefault(p => p != piece && EquipSlots.SlotOfPiece(p, defs) == slot && p.SlotBox == box) is { } other)
+            other.SlotBox = piece.SlotBox;
+        piece.SlotBox = box;
         return true;
     }
+
+    // A worn totem goes to another totem box; the totem that sits there (if any) takes its old box.
+    public static bool MoveTotem(CharaSlot chara, int uid, int box) =>
+        box is >= 1 and <= 3 && MoveSlotPiece(chara, uid, EquipSlots.TotemBoxes[box - 1], EmptyDefs);
 
     public static bool SameBodyArea(string? a, string? b) =>
         a == b
@@ -318,7 +351,7 @@ public static class Progression
         if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
         if (!Inventory.AddPiece(chara, piece)) return false; // bag full: stay worn
         chara.Gear.Remove(piece);
-        piece.TotemBox = 0;
+        piece.SlotBox = 0;
         return true;
     }
 
@@ -329,7 +362,7 @@ public static class Progression
         if (chara.Gear?.FirstOrDefault(p => p.Uid == uid) is not { } piece) return false;
         if (!Inventory.PutPieceAt(chara, piece, cell)) return false;
         chara.Gear.Remove(piece);
-        piece.TotemBox = 0;
+        piece.SlotBox = 0;
         return true;
     }
 

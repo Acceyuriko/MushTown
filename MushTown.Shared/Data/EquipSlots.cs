@@ -10,7 +10,7 @@ public static class EquipSlots
     // cape, "Si" shield, "Af" face accessory, "Ay" eye accessory, "Ae"
     // earring, "Ri" ring, "Pe" pendant, "Be" belt, "Sh" shoulder, "Me" medal,
     // "Po" pocket, "Ba" badge. "Em" emblem, "Hc" heart and "To" totem are not islots: the
-    // id prefix picks them (see SlotPrefixes below). A totem fills one of the three totem boxes: the piece says which (EquipPiece.TotemBox). "Ma" is a top, "Pn" is
+    // id prefix picks them (see SlotPrefixes below). A multi-slot piece (ring, pendant, totem) fills one of its boxes: the piece says which (EquipPiece.SlotBox). "Ma" is a top, "Pn" is
     // pants, "MaPn" is an overall: it shows in Top and locks Bottom.
     private static readonly Dictionary<string, string[]> Boxes = new()
     {
@@ -26,8 +26,8 @@ public static class EquipSlots
         ["Af"] = new[] { "face_acc" },
         ["Ay"] = new[] { "eye_acc" },
         ["Ae"] = new[] { "earrings" },
-        ["Ri"] = new[] { "ring1" },
-        ["Pe"] = new[] { "pendant1" },
+        ["Ri"] = new[] { "ring1", "ring2", "ring3", "ring4" },
+        ["Pe"] = new[] { "pendant1", "pendant2" },
         ["Be"] = new[] { "belt" },
         ["Sh"] = new[] { "shoulder" },
         ["Me"] = new[] { "medal" },
@@ -38,11 +38,35 @@ public static class EquipSlots
         ["To"] = new[] { "totem1", "totem2", "totem3" },
     };
 
-    // The three boxes of the totem window, in order: a worn totem's TotemBox (1 to 3) names one of them.
+    // The three boxes of the totem window, in order: a worn totem's SlotBox (1 to 3) names one of them.
     public static IReadOnlyList<string> TotemBoxes => Boxes["To"];
 
     // The number (1 to 3) of a totem box, 0 for any other box.
-    public static int TotemNumber(string box) => Array.IndexOf(Boxes["To"], box) + 1;
+    public static int TotemNumber(string box) => BoxNumber("To", box);
+
+    // Table-driven multi-slot helpers (ring1..4, pendant1..2, totem1..3).
+    public static IReadOnlyList<string> BoxesOf(string? slot) =>
+        slot != null && Boxes.TryGetValue(slot, out var boxes) ? boxes : Array.Empty<string>();
+
+    public static bool IsMultiSlot(string? slot) =>
+        slot != null && Boxes.TryGetValue(slot, out var boxes) && boxes.Length > 1;
+
+    public static int BoxCount(string? slot) =>
+        slot != null && Boxes.TryGetValue(slot, out var boxes) ? boxes.Length : 0;
+
+    public static int BoxNumber(string? slot, string box) =>
+        slot != null && Boxes.TryGetValue(slot, out var boxes) ? Array.IndexOf(boxes, box) + 1 : 0;
+
+    public static (string? Slot, int Number) MultiBoxInfo(string box)
+    {
+        foreach (var (slot, boxes) in Boxes)
+        {
+            if (boxes.Length <= 1) continue;
+            int idx = Array.IndexOf(boxes, box);
+            if (idx >= 0) return (slot, idx + 1);
+        }
+        return (null, 0);
+    }
 
     // The id prefixes whose items wear another slot than the WZ islot says: the field is shared, so a
     // prefix is the only way to tell them apart (T-20261208115319). "0119" emblems say Si like a shield,
@@ -57,11 +81,57 @@ public static class EquipSlots
     // A totem by its id alone (no item table needed): the prefix table's answer.
     public static bool IsTotem(int id) => SlotOf(id, "") == "To";
 
+    // The real slot of a worn/bagged piece (prefix first, then WZ item table).
+    public static string? SlotOfPiece(EquipPiece piece, IReadOnlyDictionary<int, ItemData> defs) =>
+        IsTotem(piece.ItemId) ? "To" : (defs.TryGetValue(piece.ItemId, out var data) ? data.Slot : null);
+
     // The totems of a freshly dressed kit sit in boxes 1, 2, 3, in the order they are listed (a worn totem must say its box: WornPieces reads it).
     public static void SeatTotems(IEnumerable<EquipPiece> gear)
     {
         int box = 0;
-        foreach (var piece in gear.Where(p => IsTotem(p.ItemId))) piece.TotemBox = ++box;
+        foreach (var piece in gear.Where(p => IsTotem(p.ItemId))) piece.SlotBox = ++box;
+    }
+
+    // Pure view of effective 1-based boxes for one multi-slot group without mutating gear:
+    // valid unique SlotBox values keep their slot; zero/out-of-range/duplicate pieces auto-seat into the first free box.
+    public static Dictionary<EquipPiece, int> EffectiveMultiBoxes(
+        IReadOnlyList<EquipPiece> gear, string slot, IReadOnlyDictionary<int, ItemData> defs)
+    {
+        var result = new Dictionary<EquipPiece, int>();
+        int count = BoxCount(slot);
+        if (count <= 1) return result;
+        var taken = new HashSet<int>();
+        var pending = new List<EquipPiece>();
+        foreach (var piece in gear)
+        {
+            if (SlotOfPiece(piece, defs) != slot) continue;
+            if (piece.SlotBox >= 1 && piece.SlotBox <= count && taken.Add(piece.SlotBox))
+                result[piece] = piece.SlotBox;
+            else
+                pending.Add(piece);
+        }
+        int next = 1;
+        foreach (var piece in pending)
+        {
+            while (next <= count && taken.Contains(next)) next++;
+            if (next > count) break; // corrupted save carrying more pieces than boxes: skip cleanly
+            taken.Add(next);
+            result[piece] = next;
+        }
+        return result;
+    }
+
+    // Repairs invalid (<=0, >count) or duplicate SlotBox values in-place across all multi-slot groups.
+    public static void SeatMultiSlots(IReadOnlyList<EquipPiece>? gear, IReadOnlyDictionary<int, ItemData> defs)
+    {
+        if (gear == null || gear.Count == 0) return;
+        foreach (var (slot, boxes) in Boxes)
+        {
+            if (boxes.Length <= 1) continue;
+            var map = EffectiveMultiBoxes(gear, slot, defs);
+            foreach (var (piece, box) in map)
+                piece.SlotBox = box;
+        }
     }
 
     // The real slot of an equip: the id prefix first, the WZ islot for everything else.
@@ -102,19 +172,30 @@ public static class EquipSlots
         WornPieces(chara, defs).Select(x => (x.Slot, x.Piece.ItemId)).ToList();
 
     // The same list with the piece in each box, for the callers that must name the piece (pick it up, take it off).
+    // Multi-slot pieces (ring, pendant, totem) are guarded against out-of-range, zero, or duplicate SlotBox values.
     public static List<(string Slot, EquipPiece Piece)> WornPieces(CharaSlot chara, IReadOnlyDictionary<int, ItemData> defs)
     {
         var list = new List<(string, EquipPiece)>();
-        foreach (var piece in chara.Gear ?? new List<EquipPiece>())
+        var gear = chara.Gear;
+        if (gear == null || gear.Count == 0) return list;
+        SeatMultiSlots(gear, defs);
+        var emitted = new Dictionary<string, HashSet<int>>();
+        foreach (var piece in gear)
         {
-            if (IsTotem(piece.ItemId)) // the piece names its own box
+            string? slot = SlotOfPiece(piece, defs);
+            if (slot != null && IsMultiSlot(slot))
             {
-                list.Add((Boxes["To"][piece.TotemBox - 1], piece));
+                var boxes = Boxes[slot];
+                if (piece.SlotBox < 1 || piece.SlotBox > boxes.Length) continue;
+                if (!emitted.TryGetValue(slot, out var used))
+                    emitted[slot] = used = new HashSet<int>();
+                if (!used.Add(piece.SlotBox)) continue;
+                list.Add((boxes[piece.SlotBox - 1], piece));
                 continue;
             }
             var one = new List<(string Slot, int Id)>();
             Add(one, chara, piece.ItemId, defs, cash: false);
-            foreach (var (slot, _) in one) list.Add((slot, piece));
+            foreach (var (box, _) in one) list.Add((box, piece));
         }
         return list;
     }
@@ -151,6 +232,6 @@ public static class EquipSlots
         }
         var slot = data.Slot;
         if (slot == null || !Boxes.TryGetValue(slot, out var boxes)) return;
-        foreach (string box in boxes) list.Add((box, id));
+        list.Add((boxes[0], id));
     }
 }

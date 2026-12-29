@@ -1150,4 +1150,31 @@ public partial class MushTownGame
             _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
         }
     }
+
+    // --shot pose helper for T-20261229115117 (logs/T-20261229115117/multi-slots.jpg).
+    private void PoseMultiSlotShot()
+    {
+        if (_shot.Path == null) return;
+        string name = Path.GetFileNameWithoutExtension(_shot.Path);
+        if (!name.StartsWith("multi-slots", StringComparison.Ordinal)) return;
+        if (_save?.Slots[_slot] is not { } chara) return;
+        Inventory.Ensure(chara);
+        chara.Gear ??= new List<EquipPiece>();
+        chara.Gear.RemoveAll(p => EquipSlots.SlotOfPiece(p, _items) is "Ri" or "Pe" or "To");
+        int[] rings = { 1113072, 1113073, 1113074, 1113075 };
+        int[] pendants = { 1122264, 1122265 };
+        int[] totems = { ItemData.StarterTotem1, ItemData.StarterTotem2, ItemData.StarterTotem3 };
+        foreach (int id in rings.Concat(pendants).Concat(totems))
+        {
+            var piece = chara.NewPlainPiece(id);
+            Inventory.AddPiece(chara, piece);
+            Progression.WearPiece(chara, piece.Uid, _items);
+        }
+        var equip = (EquipWindow)WindowFor(HotkeyAction.Equip)!;
+        equip.ApplyTotemOpen(true);
+        equip.Pos = new Microsoft.Xna.Framework.Point(520, 140);
+        ShowWindow(HotkeyAction.Equip);
+        var box = equip.SlotBoxScreen("ring1");
+        _shot.Hover = (box.X + box.Width / 2, box.Y + box.Height / 2);
+    }
 }

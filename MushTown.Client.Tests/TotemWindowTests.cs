@@ -20,7 +20,7 @@ public class TotemWindowTests
     private static Rig Setup(int worn = 3, bool open = true)
     {
         var chara = new CharaSlot { Name = "hero", Mesos = 1000 };
-        chara.Gear = Totems.Take(worn).Select((id, i) => { var p = chara.NewPlainPiece(id); p.TotemBox = i + 1; return p; }).ToList();
+        chara.Gear = Totems.Take(worn).Select((id, i) => { var p = chara.NewPlainPiece(id); p.SlotBox = i + 1; return p; }).ToList();
         foreach (int id in Totems.Skip(worn)) Assert.IsTrue(Inventory.AddPiece(chara, chara.NewPlainPiece(id)));
         var game = TestGame.Loaded("totem-window.png", chara);
         try
@@ -125,7 +125,7 @@ public class TotemWindowTests
             Assert.IsTrue(rig.Equip.DropTotem(third.X, third.Y));
 
             Assert.IsFalse(rig.Game.WornHeld, "the hand is empty");
-            CollectionAssert.AreEqual(new[] { 3, 2, 1 }, rig.Chara.Gear!.Select(p => p.TotemBox).ToArray(), "Arthur went to box 3 and Red Beryl took box 1");
+            CollectionAssert.AreEqual(new[] { 3, 2, 1 }, rig.Chara.Gear!.Select(p => p.SlotBox).ToArray(), "Arthur went to box 3 and Red Beryl took box 1");
             rig.Equip.Sync();
             scene(rig).Layout();
             Assert.IsTrue(WornBox(rig, Totems[0]).Get<Rect>()!.Screen.Contains(third.X, third.Y), "the window shows it in box 3");
@@ -156,9 +156,9 @@ public class TotemWindowTests
             bool done = (bool)typeof(MushTownGame).GetMethod("DropBagOnEquip", BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(rig.Game, new object[] { drop.X, drop.Y })!;
 
             Assert.IsTrue(done);
-            Assert.AreEqual(2, rig.Chara.Gear!.Single(p => p.ItemId == Totems[2]).TotemBox, "into the box it was dropped on");
+            Assert.AreEqual(2, rig.Chara.Gear!.Single(p => p.ItemId == Totems[2]).SlotBox, "into the box it was dropped on");
             Assert.IsTrue(rig.Chara.GearBag!.Any(p => p?.ItemId == Totems[1]), "Flash went back to the bag");
-            Assert.AreEqual(1, rig.Chara.Gear!.Single(p => p.ItemId == Totems[0]).TotemBox, "box 1 is untouched");
+            Assert.AreEqual(1, rig.Chara.Gear!.Single(p => p.ItemId == Totems[0]).SlotBox, "box 1 is untouched");
             Assert.AreEqual(2, rig.Chara.Gear!.Count);
         }
     }
@@ -200,7 +200,7 @@ public class TotemWindowTests
 
             Assert.AreEqual(2, rig.Chara.Gear!.Count);
             Assert.IsFalse(rig.Chara.Gear.Any(p => p.ItemId == Totems[1]), "no longer worn");
-            Assert.AreEqual(0, Inventory.FindBagPiece(rig.Chara, piece.Uid)!.TotemBox, "in the bag with its box cleared");
+            Assert.AreEqual(0, Inventory.FindBagPiece(rig.Chara, piece.Uid)!.SlotBox, "in the bag with its box cleared");
             rig.Equip.Sync();
             scene(rig).Layout();
             Assert.IsFalse(Nodes(rig.Equip.Host).Any(o => o.Get<ItemTip>()?.Piece?.Invoke()?.ItemId == Totems[1]), "box 2 draws no totem");
@@ -284,7 +284,7 @@ public class TotemWindowTests
         {
             var piece = rig.Chara.GearBag!.First(p => p?.ItemId == Totems[2])!;
             Assert.IsTrue(Progression.WearPiece(rig.Chara, piece.Uid, rig.Game.Items));
-            Assert.AreEqual(3, rig.Chara.Gear!.Single(p => p.ItemId == Totems[2]).TotemBox);
+            Assert.AreEqual(3, rig.Chara.Gear!.Single(p => p.ItemId == Totems[2]).SlotBox);
         }
     }
 
@@ -318,7 +318,7 @@ public class TotemWindowTests
             rig.Equip.Sync();
             scene(rig).Layout();
             Assert.IsTrue(DropBag(rig, cell), "the same drop works with the window open");
-            Assert.AreEqual(2, rig.Chara.Gear!.Single(p => p.ItemId == Totems[2]).TotemBox);
+            Assert.AreEqual(2, rig.Chara.Gear!.Single(p => p.ItemId == Totems[2]).SlotBox);
         }
     }
 
