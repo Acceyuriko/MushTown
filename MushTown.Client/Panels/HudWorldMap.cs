@@ -614,18 +614,18 @@ public sealed class WorldMapWindow : UiWindow
                     _hits.Add(new SearchHit(map.Name, map.Id, region, node, "ui/wm_s_map.png", HitMapInk));
                 continue;
             }
-            var file = WorldMapUi.MapFile(map.Id);
+            var index = MapUi.Life(map);
             if (_type == 1)
-                foreach (var npc in file.Npcs)
+                foreach (int npc in index.NpcIds)
                 {
-                    string name = _game.NpcName(npc.NpcId);
+                    string name = _game.NpcName(npc);
                     if (name.ToLowerInvariant().Contains(q) && seen.Add(name))
                         _hits.Add(new SearchHit(name, map.Id, region, node, "ui/wm_s_npc.png", WorldMapInfo.NpcInk));
                 }
             else
-                foreach (var mob in file.Life)
+                foreach (int mob in index.MobIds)
                 {
-                    string name = _game.MobName(mob.MobId);
+                    string name = _game.MobName(mob);
                     if (name.ToLowerInvariant().Contains(q) && seen.Add(name))
                         _hits.Add(new SearchHit(name, map.Id, region, node, "ui/wm_s_mob.png", WorldMapInfo.MobInk));
                 }

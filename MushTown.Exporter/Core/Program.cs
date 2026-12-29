@@ -30,6 +30,9 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   vanishing (or export) - T-20261229204608 adds the Vanishing Journey branch maps 450001011/450001012 and Raging Erda 8641001,
+//             composed from the exported 450001010 scene and 8641000 pictures recolored into mob/8641001/ (no WZ branch scenes read), and refreshes the map panels.
+//             Run it after a full export, or alone to rebuild just the branch from assets.
 //   gollux (or export) - T-20261223102910 exports Gollux accessory sets 315..318 (assets/set/315..318.json) and populates SetId on the 16 Gollux accessory item defs (including flat incMHP/incMMP and display-only Freeze 10241).
 //   gollux (or export) - adds Lucia's shop currency icon (item/4310288_shop.png) from info/iconShop.
 //   gollux (or export) - Hellux 3-core update adds reward heart 9601462 and overrides 9390600..602 HP to 350B/350B/70B (9601461 retained).
@@ -160,6 +163,8 @@ using MushTown.Exporter;
 //             potion icon assets/skill/passive/item2023126.png). Rerun it after the Familiar row was added too (the Snail Familiar card
 //             icon assets/skill/passive/item2870000.png; the row's numbers are MushTown.Shared/Stats/FamiliarBonus.cs).
 //           - panel skill also exports the macro list window and the five macro_*.png icons: rerun it after the macro change.
+//           - panel map refreshes the NPC and monster index in ui/mapui.json from maps/*.json. Rerun after
+//             exporting individual maps with changed spawns. A full export includes this step.
 //           - panel map also exports the minimap shop NPC triangle icons mini_dot_shop.png and npclist_shop.png: rerun it after
 //             the minimap shop icon change.
 //           - panel petteleport exports the pet's teleport effect, Effect/PetEff.img/Basic/Teleport's five frames
@@ -371,6 +376,10 @@ switch (cmd)
 
     case "gollux":
         Environment.ExitCode = Export.RunGollux(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "vanishing":
+        Environment.ExitCode = Export.RunVanishingBranch(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "zakum":

@@ -1288,9 +1288,25 @@ public sealed class ChannelUiData
     public string World { get; set; } = "";
 }
 
-// One map's official names (String.wz Map.img).
+// First occurrence order is the order of the world map rows.
+public sealed record MapLifeIndex(int[] NpcIds, int[] MobIds)
+{
+    // Read only the spawn lists from the final map, after skipped NPCs were removed.
+    private sealed record Spawns(NpcSpawn[] Npcs, LifeItem[] Life);
+
+    public static MapLifeIndex Read(string path)
+    {
+        using var file = File.OpenRead(path);
+        var spawns = System.Text.Json.JsonSerializer.Deserialize<Spawns>(file)!;
+        return new(spawns.Npcs.Select(n => n.NpcId).Distinct().ToArray(),
+            spawns.Life.Select(l => l.MobId).Distinct().ToArray());
+    }
+}
+
+// One map's official names (String.wz Map.img) and optional spawn index.
 public sealed class MapNameUi
 {
+    public MapLifeIndex? Index { get; set; }
     public int Id { get; set; }
     public string Name { get; set; } = "";
     public string Street { get; set; } = "";

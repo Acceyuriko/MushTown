@@ -20,12 +20,23 @@ internal static class MapUi
         {
             if (_data == null)
             {
-                _data = MushTownGame.LoadJson<MapUiData>(Path.Combine(MushTownGame.AssetsDir, "ui", "mapui.json"));
+                var data = MushTownGame.LoadJson<MapUiData>(Path.Combine(MushTownGame.AssetsDir, "ui", "mapui.json"));
+                // Stop at start, at load: a stale mapui.json fails here, not later at first use.
+                var missing = data.Maps.Where(m => m.Index == null).Select(m => m.Id).ToList();
+                if (missing.Count > 0) throw new InvalidDataException(
+                    $"ui/mapui.json has no spawn index for map(s) {string.Join(", ", missing)} (rerun `export` or `panel map`)");
+                _data = data;
                 foreach (var n in _data.Maps) _names[n.Id] = n;
             }
             return _data;
         }
     }
+
+    // No fallback: a missing index means mapui.json is stale; stop at start like
+    // every other missing or old file, instead of reading full maps at runtime.
+    public static MapLifeIndex Life(MapNameUi map) =>
+        map.Index ?? throw new InvalidDataException(
+            $"ui/mapui.json has no spawn index for map {map.Id} (rerun `export` or `panel map`)");
 
     // The official names of one map (empty when the map is not in the list).
     public static MapNameUi Name(int id)

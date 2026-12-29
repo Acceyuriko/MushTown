@@ -28,6 +28,7 @@ public static partial class Export
         [100006] = ("0210100", 240), // Slime
         [100007] = ("1210100", 300), // Pig
         [8641000] = ("8641000", 300), // Happy Erda (Weathered Land of Happiness); aggro is a feel number, the WZ has none
+        [8641001] = ("8641000", 300), // Raging Erda variant (T-20261229204608): Happy Erda's art, plans stats; ExportMob special-cases it
         [5130108] = ("5130108", 300), // Miner Zombie (211041700, the return map of 807300100); aggro is a feel number
     };
 
@@ -135,6 +136,24 @@ public static partial class Export
     // one action are cropped differently).
     private static bool ExportMob(WzRoot mob, WzRoot str, int mobId, string outDir, HashSet<string> saved, bool includeMeta = false, WzRoot? ui = null)
     {
+        // Raging Erda (T-20261229204608) is a variant of the exported Happy Erda:
+        // recolored copies of its pictures, plans numbers. The happy file is
+        // written earlier in the Mobs loop (ids ascend), and `vanishing` reads it
+        // from assets.
+        if (mobId == RagingErda)
+        {
+            string happyPath = Path.Combine(outDir, "mob", "8641000.json");
+            if (!File.Exists(happyPath))
+            {
+                Console.WriteLine($"mob {mobId}: variant base {happyPath} not found (export 8641000 first)");
+                return false;
+            }
+            var happy = System.Text.Json.JsonSerializer.Deserialize<MobData>(File.ReadAllText(happyPath))!;
+            WriteJson(Path.Combine(outDir, "mob", $"{mobId}.json"), BuildRagingErda(happy));
+            WriteRagingErdaArt(happy, outDir);
+            Console.WriteLine($"mob {mobId}: recolored variant of 8641000 (plans stats)");
+            return true;
+        }
         string art = Mobs.TryGetValue(mobId, out var entry) ? entry.art : mobId.ToString();
         int aggro = Mobs.TryGetValue(mobId, out entry) ? entry.aggro : 0;
         var img = mob.Find($@"Mob\{art}.img");

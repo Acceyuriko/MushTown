@@ -35,9 +35,10 @@ public class WorldMapDataTests
         Assert.AreEqual(3, data.Maps.Count(m => m.Parent == ""));
     }
 
-    // Arcane River lists Vanishing Journey, and that page holds our two maps as the only nodes that open.
+    // Arcane River lists Vanishing Journey, and that page holds the town, the first
+    // field and the two branch maps as the only nodes that open (T-20261229204608).
     [TestMethod]
-    public void ArcaneRiver_VanishingJourneyHoldsOurTwoMaps()
+    public void ArcaneRiver_VanishingJourneyHoldsOurMaps()
     {
         var data = Load();
         var byName = data.Maps.ToDictionary(m => m.Name);
@@ -46,8 +47,8 @@ public class WorldMapDataTests
         var page = byName["WorldMap0821"];
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
-        CollectionAssert.AreEqual(new[] { "Nameless Town", "Weathered Land of Happiness" }, ours.Select(n => n.Name).ToArray());
-        CollectionAssert.AreEqual(new[] { 450001000, 450001010 }, ours.Select(n => n.Maps.Single()).ToArray());
+        CollectionAssert.AreEqual(new[] { "Nameless Town", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage" }, ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { 450001000, 450001010, 450001011, 450001012 }, ours.Select(n => n.Maps.Single()).ToArray());
     }
 
     // The Maple World pages are the ones the file carried before the second world came.

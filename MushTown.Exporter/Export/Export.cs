@@ -377,7 +377,17 @@ public static partial class Export
         var maps = new Dictionary<int, MapData>();
         foreach (int mapId in MapIds)
         {
-            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            // The Vanishing Journey branch maps are composed from the exported first
+            // field, not read from their WZ scenes (T-20261229204608).
+            if (mapId is BranchHappinessRage or BranchRage && !maps.ContainsKey(VanishingField))
+            {
+                Console.WriteLine($"map {mapId}: branch maps are built from map {VanishingField}, which is not exported yet");
+                Environment.ExitCode = 1;
+                return;
+            }
+            var map = mapId is BranchHappinessRage or BranchRage
+                ? BuildBranchMap(maps[VanishingField], mapId)
+                : ExportMap(baseRoot, mapId, outDir, saved);
             if (map == null)
             {
                 Environment.ExitCode = 1;

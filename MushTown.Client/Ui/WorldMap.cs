@@ -88,10 +88,12 @@ internal static class WorldMapUi
     // window loads their pictures. Same query, so the two cannot drift.
     public static List<(int Kind, int Id)> LivesOf(int mapId)
     {
-        var file = MapFile(mapId);
-        return file.Npcs.Select(n => (Kind: 0, Id: n.NpcId))
-            .Concat(file.Life.Select(l => (Kind: 1, Id: l.MobId)))
-            .Distinct().ToList();
+        var map = MapUi.Name(mapId);
+        if (map.Id != mapId) throw new InvalidDataException(
+            $"ui/mapui.json has no map {mapId} (rerun `export` or `panel map`)");
+        var index = MapUi.Life(map);
+        return index.NpcIds.Select(id => (Kind: 0, Id: id))
+            .Concat(index.MobIds.Select(id => (Kind: 1, Id: id))).ToList();
     }
 
     // The maps we exported that hold this NPC or monster, by name. The tip asks
@@ -104,8 +106,8 @@ internal static class WorldMapUi
         var list = new List<string>();
         foreach (var map in MapUi.Data.Maps)
         {
-            var file = MapFile(map.Id);
-            bool here = kind == 0 ? file.Npcs.Any(n => n.NpcId == id) : file.Life.Any(l => l.MobId == id);
+            var index = MapUi.Life(map);
+            bool here = (kind == 0 ? index.NpcIds : index.MobIds).Contains(id);
             if (here) list.Add(map.Name);
         }
         _holds[(kind, id)] = list;
@@ -476,9 +478,9 @@ public sealed class WorldMapTip : Component, IDrawable
         if (id != 0)
         {
             name = WorldMapUi.Name(id);
-            var file = WorldMapUi.MapFile(id);
-            foreach (int mob in file.Life.Select(l => l.MobId).Distinct()) rows.Add((gfx.Tex("ui/wm_tip_mob.png"), game.MobName(mob)));
-            foreach (int npc in file.Npcs.Select(n => n.NpcId).Distinct()) rows.Add((gfx.Tex("ui/wm_tip_npc.png"), game.NpcName(npc)));
+            var index = MapUi.Life(MapUi.Name(id));
+            foreach (int mob in index.MobIds) rows.Add((gfx.Tex("ui/wm_tip_mob.png"), game.MobName(mob)));
+            foreach (int npc in index.NpcIds) rows.Add((gfx.Tex("ui/wm_tip_npc.png"), game.NpcName(npc)));
         }
         var title = gfx.Ui.GetSmall(name);
         int pad = MapLay.Lay.Get("tipPad", 7);

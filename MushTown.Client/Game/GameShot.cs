@@ -352,8 +352,14 @@ public partial class MushTownGame
             }
             else
             {
-                foreach (var h in world.Strike(_mapSession.Id, _mover.X, _mover.Y, true, new Random(0), ShotBuild()))
+                var hits = world.Strike(_mapSession.Id, _mover.X, _mover.Y, true, new Random(0), ShotBuild());
+                foreach (var h in hits)
                     ApplyHit(h.Uid, h.Damage, h.HpLeft, true, h.Exp, h.Skill, h.Crit, h.Settle, h.MpGain);
+                // A still shot never advances the 1 s spawn fade, so a struck mob
+                // would stay invisible behind its number: stage it solid, like the
+                // other staged poses above (PoseFightExtra, the boss arms).
+                foreach (var h in hits)
+                    if (_mobs.TryGetValue(h.Uid, out var struck)) { struck.FadeAlpha = 1; struck.FadeIn = false; }
                 DrainDrops(world, animate: false);
             }
         }

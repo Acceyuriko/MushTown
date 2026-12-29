@@ -52,6 +52,7 @@ public partial class MushTownGame
         //   worldmap poses the world map window: worldmapsearch with the search window, worldmapask the confirm box,
         //     worldmapcombo the open area list, worldmapworld the open world list, worldmapmaps the open map list,
         //     worldmaproot the Arcane River root page after Arcane River is picked in the first list.
+        //     On worldmapsearch, a filename containing "rage" searches Rage; any other name searches "a".
         //   keyskills is the key window with Energy Bolt, Meditation, Flame Orb, Poison Breath, Explosion and Elemental Adaptation on the keys 2 to 7 and the four V skills on 8, 9, 0 and minus (the strip shows them too; Meditation is a passive that an old save may keep on a key):
         //     park --hover on a key of the keyboard or a cell of the strip to see the skill tooltip.
         //   keys poses the key window: quickedit has the Quick Slots button clicked and the Q cell picked, quickeditswap
@@ -718,7 +719,9 @@ public partial class MushTownGame
             if (shotScreen == "minimapfilter") mini.SetFilter();
         }
         if (shotScreen is "worldmap" or "worldmapsearch" or "worldmapask" or "worldmapcombo" or "worldmapworld" or "worldmapmaps" or "worldmaproot") ShowWindow(HotkeyAction.WorldMap);
-        if (shotScreen == "worldmapsearch") _worldMapWindow.OpenSearch("a");
+        // A filename with "rage" searches Rage (the Vanishing Journey branch maps); otherwise "a".
+        if (shotScreen == "worldmapsearch") _worldMapWindow.OpenSearch(
+            (Path.GetFileNameWithoutExtension(_shot.Path ?? "") ?? "").Contains("rage", StringComparison.OrdinalIgnoreCase) ? "Rage" : "a");
         if (shotScreen == "worldmapask") _worldMapWindow.OpenConfirm();
         if (shotScreen == "worldmapcombo") _worldMapWindow.PoseCombo(1);
         if (shotScreen == "worldmapworld") _worldMapWindow.PoseCombo(0);

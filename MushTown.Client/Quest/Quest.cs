@@ -604,13 +604,14 @@ public partial class MushTownGame
         if (_heldBy != 0 || chara == null || !_quests.TryGetValue(quest, out var q) || !_questLog.CanAccept(chara, quest)) return; // held: this teleport does not go through TravelTo
         foreach (var map in MapUi.Data.Maps)
         {
-            var file = WorldMapUi.MapFile(map.Id);
-            var spawn = file.Npcs.FirstOrDefault(n => n.NpcId == q.Npc0);
-            if (spawn == null) continue;
+            if (!MapUi.Life(map).NpcIds.Contains(q.Npc0)) continue;
             PlaySfx("portal");
             _showQuest = false; // the talk modal takes the screen
             _dragQuest = null;
             if (map.Id != _mapSession.Id) EnterMap(map.Id); // same map: only the player moves
+            var spawn = _mapSession.Map.Npcs.FirstOrDefault(n => n.NpcId == q.Npc0);
+            if (spawn == null) throw new InvalidDataException(
+                $"quest {quest} giver {q.Npc0}: the spawn index says map {map.Id}, but the map file disagrees (rerun `export` or `panel map`)");
             int x = spawn.X - 30;
             _mover.X = x;
             _mover.Ground = SceneMath.ArrivalGround(_mapSession.Map.Footholds, x, spawn.Cy);

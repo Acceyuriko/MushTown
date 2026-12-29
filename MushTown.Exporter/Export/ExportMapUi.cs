@@ -1,3 +1,4 @@
+using MushTown.Shared;
 using WzComparerR2.WzLib;
 
 namespace MushTown.Exporter;
@@ -123,7 +124,8 @@ public static partial class Export
             Console.WriteLine("map names not found: String.wz Map.img");
             return false;
         }
-        var names = new List<object>();
+        var names = new List<MapNameUi>();
+        var missing = new List<int>();
         string worldName = "";
         foreach (int id in ExportList.Load("maps"))
         {
@@ -135,7 +137,22 @@ public static partial class Export
                 street = entry.Nodes["streetName"]?.Value as string ?? "";
                 worldName = world; // the world folder our maps live in
             }
-            names.Add(new { Id = id, Name = name, Street = street });
+            string file = Path.Combine(outDir, "maps", $"{id}.json");
+            if (!File.Exists(file)) missing.Add(id);
+            names.Add(new MapNameUi
+            {
+                Id = id,
+                Name = name,
+                Street = street,
+                Index = File.Exists(file) ? MapLifeIndex.Read(file) : null,
+            });
+        }
+        // The client stops at start on a missing index, so a standalone panel run
+        // must fail here instead of writing a mapui.json that crashes the client.
+        if (missing.Count > 0)
+        {
+            Console.WriteLine($"map ui: no exported map file for {string.Join(", ", missing)} (export the maps first)");
+            return false;
         }
 
         WriteJson(Path.Combine(dir, "mapui.json"), new
