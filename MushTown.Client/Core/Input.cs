@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;
 using MushTown.Shared;
@@ -243,6 +244,63 @@ public partial class MushTownGame
     // The one poll of the keyboard and the mouse: the panels read this copy
     // instead of asking the devices again.
     internal InputController Input => _hud.Input;
+
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern IntPtr SDL_GetKeyboardFocus();
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void SDL_StartTextInput();
+    [DllImport("SDL2", CallingConvention = CallingConvention.Cdecl)]
+    private static extern void SDL_StopTextInput();
+
+    private bool? _textInputEnabled;
+
+    private void SyncTextInput()
+    {
+        // DesktopGL's Window.Handle is an SDL_Window. Never toggle input for a different window.
+        bool focused = IsActive && SDL_GetKeyboardFocus() == Window.Handle;
+        if (TextInputChange(focused) is not { } enable) return;
+        if (enable) SDL_StartTextInput();
+        else SDL_StopTextInput();
+    }
+
+    // Force a fresh decision even if the game received no Update while minimized.
+    protected override void OnDeactivated(object sender, EventArgs args)
+    {
+        _textInputEnabled = null;
+        base.OnDeactivated(sender, args);
+    }
+
+    internal bool? TextInputChange(bool focused)
+    {
+        if (!focused)
+        {
+            _textInputEnabled = null;
+            return null;
+        }
+        bool enable = EditingText();
+        if (_textInputEnabled == enable) return null;
+        _textInputEnabled = enable;
+        return enable;
+    }
+
+    private bool EditingText()
+    {
+        if (_screen != Screen.Game) return FocusBelongs();
+        if (_loadBeat > 0 || _bossPreload.Active || EnhancementInputLocked || KeyWindow is { QuickKeyWaiting: true }
+            || _shopQtyId != 0 || DropQtyOpen || _vstoneWindow.Show || _vpointWindow.Show
+            || _combat.Death.Dead || _talkNpc != 0 || _menuWindow.Show || _worldMapWindow.ConfirmOpen) return false;
+        if (_cashShopWindow.Show)
+            return _cashShopWindow.SearchFocused && _uiScene.TopModal == _cashShopWindow.Host;
+        if (_cashUseId != 0)
+        {
+            if (!_showInv || !_cashUseField.Focused) return false;
+            var modal = _uiScene.TopModal;
+            for (var p = _cashUseField.Owner; p != null; p = p.Parent)
+                if (p == modal) return true;
+            return false;
+        }
+        return ((_chatWindow.Show && _chatWindow.Focused) || _worldMapWindow.SearchFocused) && !_uiScene.ModalOpen;
+    }
 
     private EnhanceWindow? EnhancementWindow => WindowFor(HotkeyAction.EnhanceEquip) as EnhanceWindow;
     private bool EnhancementInputLocked => EnhancementWindow is { Playing: true };

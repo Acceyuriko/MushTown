@@ -10,6 +10,90 @@ namespace MushTown.Client.Tests;
 [TestClass]
 public class TextFieldTests
 {
+    [TestMethod]
+    public void TextInput_FocusTransitionsAndNumericPopups_OnlySwitchWhenNeeded()
+    {
+        using var game = TestGame.Loaded("focus.png", new CharaSlot());
+        var chat = TestGame.Get<ChatWindow>(game, "_chatWindow");
+        Assert.AreEqual(false, game.TextInputChange(true));
+        Assert.IsNull(game.TextInputChange(true));
+        chat.FocusInput(default);
+        Assert.AreEqual(true, game.TextInputChange(true));
+        Assert.IsNull(game.TextInputChange(true));
+        Assert.IsNull(game.TextInputChange(false));
+        Assert.AreEqual(true, game.TextInputChange(true));
+        TestGame.Set(game, "_shopQtyId", 2000005);
+        Assert.AreEqual(false, game.TextInputChange(true));
+        TestGame.Set(game, "_shopQtyId", 0);
+        TestGame.Set(game, "_dropQtyMeso", true);
+        Assert.IsNull(game.TextInputChange(true));
+        TestGame.Set(game, "_dropQtyMeso", false);
+        var vstone = TestGame.Get<VStoneWindow>(game, "_vstoneWindow");
+        vstone.Show = true;
+        Assert.IsNull(game.TextInputChange(true));
+        vstone.Show = false;
+        Assert.AreEqual(true, game.TextInputChange(true));
+        var modal = new GameObject { Modal = true };
+        TestGame.Get<Scene>(game, "_uiScene").Add(modal);
+        Assert.AreEqual(false, game.TextInputChange(true));
+        modal.Enabled = false;
+        Assert.AreEqual(true, game.TextInputChange(true));
+        chat.UpdateKeys(new KeyboardState(Keys.Escape), 16);
+        Assert.AreEqual(false, game.TextInputChange(true));
+        Assert.IsNull(game.TextInputChange(false));
+        Assert.AreEqual(false, game.TextInputChange(true));
+    }
+
+    [TestMethod]
+    public void TextInput_NameAndWorldSearch_FollowTheirScreenAndWindow()
+    {
+        using var game = TestGame.Loaded("focus.png", new CharaSlot());
+        var screen = TestGame.Get<object>(game, "_screen");
+        TestGame.Set(game, "_screen", Enum.Parse(screen.GetType(), "Setup"));
+        TestGame.Set(game, "_focus", "name");
+        Assert.AreEqual(true, game.TextInputChange(true));
+        TestGame.Set(game, "_screen", screen);
+        Assert.AreEqual(false, game.TextInputChange(true));
+        var map = TestGame.Get<WorldMapWindow>(game, "_worldMapWindow");
+        map.Show = true;
+        TestGame.Call(map, "ToggleSearch");
+        Assert.AreEqual(true, game.TextInputChange(true));
+        map.Show = false;
+        Assert.AreEqual(false, game.TextInputChange(true));
+
+        var field = TestGame.Get<TextField>(game, "_cashUseField");
+        TestGame.Set(game, "_showInv", true);
+        TestGame.Set(game, "_cashUseId", 5400000);
+        var scene = TestGame.Get<Scene>(game, "_uiScene");
+        scene.Add((GameObject)TestGame.Call(game, "CashUsePopup")!);
+        field.Focus(default);
+        Assert.AreEqual(true, game.TextInputChange(true));
+        scene.Add(new GameObject { Modal = true });
+        Assert.AreEqual(false, game.TextInputChange(true));
+    }
+
+    [TestMethod]
+    public void TextInput_CashSearch_StopsForNestedModalOrClosedShop()
+    {
+        using var game = TestGame.Loaded("focus.png", new CharaSlot());
+        TestGame.Call(game, "LoadCashShop");
+        var shop = TestGame.Get<CashShopWindow>(game, "_cashShopWindow");
+        shop.Show = shop.Host.Enabled = true;
+        TestGame.Get<Scene>(game, "_uiScene").Add(shop.Host);
+        shop.Build();
+        var field = (TextField)typeof(CashShopWindow).GetField("_searchField",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.GetValue(shop)!;
+        field.Focus(default);
+        Assert.AreEqual(true, game.TextInputChange(true));
+        var checkout = new GameObject { Modal = true };
+        shop.Host.AddChild(checkout);
+        Assert.AreEqual(false, game.TextInputChange(true));
+        checkout.Enabled = false;
+        Assert.AreEqual(true, game.TextInputChange(true));
+        shop.Show = false;
+        Assert.AreEqual(false, game.TextInputChange(true));
+    }
+
     private static TextField Focused()
     {
         var field = new TextField(new PanelLayout());

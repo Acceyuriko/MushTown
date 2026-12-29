@@ -167,7 +167,7 @@ public sealed class HitPipeline
         foreach (var f in frames)
         {
             var m = f.M;
-            if (m.Invincible) continue; // WZ info/invincible (e.g. purified Gollux heart 9601463): immune to all hits and statuses
+            if (m.Hp == 0 || m.Invincible) continue; // stale target reference or WZ info/invincible
             // WZ info/fixedDamage (e.g. Gollux reward heart 9601461): each direct hit deals exactly FixedDamage, ignoring defense/crit/HardSkin.
             var rolls = new List<(long damage, bool crit)>();
             if (m.FixedDamage > 0)
@@ -248,8 +248,9 @@ public sealed class HitPipeline
                 Land(f, a);
                 m.Pose?.Flinch(); // the views flinch at every hit that is not a DoT tick
             }
+            long hpLeft = m.SilentDeath ? 1 : m.Hp; // only the client needs a nonlethal hit before MobTake
             for (int i = 0; i < a.Segments; i++)
-                hits.Add(new MobWorld.Hit(m.Uid, m.Map, rolls[i].damage, m.Hp, m.Exp, a.Skill, m.MobId, rolls[i].crit,
+                hits.Add(new MobWorld.Hit(m.Uid, m.Map, rolls[i].damage, hpLeft, m.Exp, a.Skill, m.MobId, rolls[i].crit,
                     Settle: i == 0, MpGain: i == 0 ? mpGain : 0, Dot: a.Tick));
         }
         return hits;

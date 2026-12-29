@@ -89,6 +89,7 @@ public static partial class Export
         files.Add(("UIBossEnter.img/bossList/12/mob", "bossenter_mob_12.png"));
         files.Add(("UIBossEnter.img/bossList/16/mob", "bossenter_mob_16.png"));
         files.Add(("UIBossEnter.img/bossList/18/mob", "bossenter_mob_18.png"));
+        files.Add(("UIBossEnter.img/bossList/22/mob", "bossenter_mob_22.png"));
         // The MobGage boss HP bar (UIWindow2.img/MobGage, T-20261220213444): the icon frame, the bar's left end,
         // 1px middle and right end, both strips of all 22 colour groups, the pink digits, the border caps, the
         // GageEffect light frames and the backgrnd5..14 count plates (backgrnd8 uol-links backgrnd7; UiPng

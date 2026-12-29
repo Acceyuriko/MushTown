@@ -85,6 +85,7 @@ public sealed class WorldMapWindow : UiWindow
 
     // The name field has the keys: the chat must not take them.
     public bool SearchFocused => Show && _state.Search && _field.Focused;
+    internal bool ConfirmOpen => Show && _confirm;
 
     public WorldMapWindow(MushTownGame game) : base(HotkeyAction.WorldMap)
     {

@@ -600,7 +600,11 @@ public partial class MushTownGame : Game
     // default; a test's empty delegates stay in charge across RunOneFrame). UpdateFrame
     // must not overwrite the fields from its parameters: that used to replace a test's
     // substitute with the real getters on the very first frame (T-20261221233534 A3).
-    protected override void Update(GameTime gameTime) => UpdateFrame(gameTime, _readKeyboard, _readMouse);
+    protected override void Update(GameTime gameTime)
+    {
+        UpdateFrame(gameTime, _readKeyboard, _readMouse);
+        if (_shot.Path == null) SyncTextInput();
+    }
 
     internal KeyboardState ReadKeyboard() => _readKeyboard();
 

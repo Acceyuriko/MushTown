@@ -102,6 +102,25 @@ public sealed class BossEnterClientTests
         return (string)last!.GetType().GetProperty("Text")!.GetValue(last)!;
     }
 
+    [TestMethod]
+    public void PapulatusNpc_LoadsEntryPortraitAndEntersChaos()
+    {
+        using var game = GameAtTown();
+        game.Chara!.Level = 200;
+        game.EnterBossLobby(game.BossParty.Family(PapulatusData.Family)!);
+        Assert.AreEqual(PapulatusData.LobbyMap, MapId(game));
+        ClickNpc(game, PapulatusData.LobbyNpc);
+        var window = Window(game);
+        Assert.IsTrue(window.Show);
+        window.Sync();
+        Assert.IsTrue(File.Exists(Path.Combine(MushTownGame.AssetsDir, "ui", "bossenter_mob_22.png")));
+        Assert.AreEqual(PapulatusData.ChaosDifficulty, window.Difficulties.Single().Difficulty);
+        Buttons(game).Single(b => b.LegacyId == "bossenter_entry").Press();
+        Assert.IsFalse(window.Show);
+        Assert.AreEqual(PapulatusData.BattleMap, MapId(game));
+        Assert.AreEqual(new BossRoom(22, 3, 220080300), game.BossRoom);
+    }
+
     // Clicking Adobis in the lobby opens the Boss Entry window directly, with no dialogue.
     [TestMethod]
     public void AdobisClick_InTheLobby_OpensTheBossEntryWindow_WithoutATalk()

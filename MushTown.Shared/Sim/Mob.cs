@@ -56,6 +56,7 @@ public sealed class Mob : Component
     public int Level;
     public string ElemAttr = "";
     public long Hp;
+    public bool SilentDeath; // A replaced boss bar leaves via MobTake without playing a death animation.
     public long MaxHp;
     public long Mp; // current MP: MP Eater absorbs from it (plants full, never regenerates in v1)
     public long MaxMp; // WZ maxMP (0 = the mob has no MP to absorb)

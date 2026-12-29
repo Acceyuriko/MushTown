@@ -250,6 +250,8 @@ public sealed class PinkBeanFightTests
     public void AllStatuesDead_SpawnsBody8820212_ThreeBarsAdvanceWithoutEarlyLoot_Bar3ClearsWith5mCountdown()
     {
         var (world, fight, room) = NewFight();
+        int kills = 0;
+        world.BonusDrops = (_, _) => { kills++; return []; };
         foreach (int sid in PinkBeanData.StatueIds)
             KillMob(world, fight.StatueUids[sid]);
 
@@ -265,6 +267,9 @@ public sealed class PinkBeanFightTests
 
         // Bar 1 defeated -> stage 2 (23.1B), NO drops, NOT ended, NO die1/cpb_body_die (HpLeft > 0 + MobTake).
         var bar1Hits = KillMob(world, bar1.Uid, expectDeathHit: false);
+        Assert.AreEqual(0L, bar1.Hp);
+        Assert.AreEqual(0, kills);
+        Assert.AreEqual(0, world.TakeDrops().Count);
         Assert.IsTrue(bar1Hits.All(h => h.Uid != bar1.Uid || h.HpLeft > 0), "bar 1->2 must NOT emit HpLeft=0 (no die1/cpb_body_die)");
         Assert.AreEqual(2, fight.BodyStage);
         Assert.IsFalse(room.Ended, "bar 1 defeat must NOT end the room");
@@ -284,6 +289,9 @@ public sealed class PinkBeanFightTests
 
         // Bar 2 defeated -> stage 3 (33.6B), NO drops, NOT ended, NO die1/cpb_body_die (HpLeft > 0 + MobTake).
         var bar2Hits = KillMob(world, bar2.Uid, expectDeathHit: false);
+        Assert.AreEqual(0L, bar2.Hp);
+        Assert.AreEqual(0, kills);
+        Assert.AreEqual(0, world.TakeDrops().Count);
         Assert.IsTrue(bar2Hits.All(h => h.Uid != bar2.Uid || h.HpLeft > 0), "bar 2->3 must NOT emit HpLeft=0 (no die1/cpb_body_die)");
         Assert.AreEqual(3, fight.BodyStage);
         Assert.IsFalse(room.Ended, "bar 2 defeat must NOT end the room");
@@ -296,6 +304,8 @@ public sealed class PinkBeanFightTests
         // Bar 3 defeated -> real death hit (HpLeft == 0), 5m loot countdown, Ended=true, fight cleaned up.
         world.Events.Take<BossStateEvent>();
         var bar3Hits = KillMob(world, bar3.Uid, expectDeathHit: true);
+        Assert.AreEqual(1, kills);
+        Assert.AreEqual(world.Rates.Drop, world.TakeDrops().Count(d => d.Id == 4001886));
         Assert.IsTrue(bar3Hits.Any(h => h.Uid == bar3.Uid && h.HpLeft == 0), "bar 3 true kill must emit HpLeft=0 for die1 + cpb_body_die");
         Assert.IsTrue(room.Ended, "bar 3 defeat must set Ended=true");
         Assert.AreEqual(BossRoomState.ClearedMs, room.LeftMs, "bar 3 defeat must set 5m loot countdown");
@@ -303,6 +313,69 @@ public sealed class PinkBeanFightTests
         Assert.AreEqual(0, world.MobsOn(PinkBeanData.BattleMap).Count);
         var states = world.Events.Take<BossStateEvent>();
         Assert.IsTrue(states.Any(s => s.Map == PinkBeanData.BattleMap && s.MobId == 0 && s.Stage == 0));
+    }
+
+    [TestMethod]
+    public void Body_DotsDueTogetherAndStaleHits_CannotPayForRetiredBars()
+    {
+        const int map = PinkBeanData.BattleMap;
+        var (world, fight, room) = NewFight();
+        foreach (int sid in PinkBeanData.StatueIds) KillMob(world, fight.StatueUids[sid]);
+        int kills = 0;
+        world.BonusDrops = (_, _) => { kills++; return []; };
+        for (int stage = 1; stage <= 3; stage++)
+        {
+            var body = world.FindMob(fight.BodyUid)!;
+            body.Hp = 1;
+            foreach (int skill in new[] { WzSkillData.FlameSweep, WzSkillData.Ignite })
+                body.Statuses.AddDot(new Dot
+                {
+                    Skill = skill,
+                    Build = Progression.Beginner,
+                    Attacker = 1,
+                    Pct = 100,
+                    Element = AttackElement.Fire,
+                    Rng = new Random(1),
+                    Map = map,
+                    IntervalMs = 100,
+                    MsLeft = 1000
+                });
+            var tick = world.Tick(100, [(1, map, 0, -42)]);
+            var hit = tick.Strikes.Single(s => s.hit.Uid == body.Uid).hit;
+            Assert.AreEqual(stage == 3 ? 0L : 1L, hit.HpLeft);
+            Assert.AreEqual(0L, body.Hp);
+            Assert.AreEqual(0, world.Pipeline.Resolve([body], new HitPipeline.Attack
+            {
+                Map = map,
+                Attacker = 1,
+                Build = Progression.Beginner,
+                Rng = new Random(2)
+            }).Count);
+            Assert.AreEqual(stage == 3, room.Ended);
+            Assert.AreEqual(stage == 3 ? 1 : 0, kills);
+            var drops = world.TakeDrops();
+            if (stage == 3) Assert.AreEqual(world.Rates.Drop, drops.Count(d => d.Id == 4001886));
+            else Assert.AreEqual(0, drops.Count);
+        }
+    }
+
+    [TestMethod]
+    public void Body_PoisonChainAfterBarChange_DoesNotKillTheOldUidAgain()
+    {
+        const int map = PinkBeanData.BattleMap;
+        var (world, fight, _) = NewFight();
+        foreach (int sid in PinkBeanData.StatueIds) KillMob(world, fight.StatueUids[sid]);
+        var body = world.FindMob(fight.BodyUid)!;
+        const int chain = WzSkillData.PoisonChain;
+        var build = Progression.Beginner.WithPassive(WzSkillData.LevelKey(chain), 1);
+        world.SkillStrike(map, body.X - 20, body.Y, true, new Random(1), build, chain, 260, attacker: 1);
+        world.Tick(600, [(1, map, 0, -42)]);
+        Assert.IsTrue(world.Events.Take<ChainPoisonEvent>().Any(e => e.Uid == body.Uid));
+        KillMob(world, body.Uid, expectDeathHit: false);
+        var after = world.Tick(2000, [(1, map, 0, -42)]);
+        Assert.IsFalse(after.Strikes.Any(s => s.hit.Uid == body.Uid));
+        Assert.AreEqual(2, fight.BodyStage);
+        Assert.AreEqual(0, world.TakeDrops().Count);
     }
 
     [TestMethod]

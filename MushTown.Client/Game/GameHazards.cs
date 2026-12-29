@@ -1227,6 +1227,7 @@ public partial class MushTownGame
             _mover.X = -60;
             _mover.Y = -544;
             SnapCamera();
+            if (name == "cpap1-lobby-entry") OpenTalk(PapulatusData.LobbyNpc, byMouse: true);
             return;
         }
         if (_mapSession.Id != PapulatusData.BattleMap) return;

@@ -119,12 +119,13 @@ public sealed class Scene
     {
         Layout(); // the hit test reads Screen: a build since the last frame must not leave it stale
         var hit = Hit(_roots, gx, gy);
-        return hit != null && AnyModal(_roots) && !InsideModal(hit) ? null : hit;
+        return hit != null && ModalOpen && !InsideModal(hit) ? null : hit;
     }
 
     // Is any open modal in the tree? TopAt returns null outside it, so the
     // HUD also needs this to keep a blank click and the NPC hover out.
-    public bool ModalOpen => AnyModal(_roots);
+    public bool ModalOpen => TopModal != null;
+    internal GameObject? TopModal => FindModal(_roots);
 
     // Fills every Rect.Screen from the tree: one walk, the parent's origin plus
     // the local offset. Hit, hover and draw all read Screen, so a moved window
@@ -208,14 +209,17 @@ public sealed class Scene
         return null;
     }
 
-    private static bool AnyModal(IReadOnlyList<GameObject> objs)
+    // Last drawn first. A checkout inside the cash shop covers the shop's own search field.
+    private static GameObject? FindModal(IReadOnlyList<GameObject> objs)
     {
-        foreach (var o in objs)
+        for (int i = objs.Count - 1; i >= 0; i--)
         {
+            var o = objs[i];
             if (!o.Enabled || o.Dead) continue;
-            if (o.Modal || AnyModal(o.Children)) return true;
+            if (FindModal(o.Children) is { } inner) return inner;
+            if (o.Modal) return o;
         }
-        return false;
+        return null;
     }
 }
 
