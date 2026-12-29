@@ -168,6 +168,45 @@ public sealed class PapulatusClientTests
     }
 
     [TestMethod]
+    public void RouletteClock_HandsMatchSectors_GateTracksSealRangeAndExit()
+    {
+        using var game = TestGame.Loaded("cpap-clock.png", new CharaSlot { Level = 200 });
+        TestGame.Call(game, "LoadQuestData");
+        TestGame.Call(game, "LoadBossParty");
+        TestGame.Call(game, "EnterMap", PapulatusData.BattleMap);
+        var paths = game.PapulatusImages();
+        Assert.AreEqual(63, paths.Count(p => p.StartsWith("papulatus/heal/") || p.StartsWith("papulatus/alarm/")));
+        foreach (int state in new[] { 1, 2 })
+            Assert.AreEqual(16, paths.Count(p => p.StartsWith($"papulatus/gate_{state}/")));
+        for (int minute = 0; minute < 720; minute++)
+        {
+            var (hour, min) = MushTownGame.PapulatusAngles(minute);
+            Assert.AreEqual(PapulatusData.RouletteSectorOf(minute), (int)MathF.Floor(hour * 6 / MathF.Tau + 0.00001f));
+            Assert.AreEqual(minute % 60 * 6f, min * 180f / MathF.PI, 0.001f);
+        }
+        var mover = TestGame.Get<PlayerMover>(game, "_mover");
+        mover.X = PapulatusData.TimeGateX;
+        mover.Y = PapulatusData.TimeGateY;
+        Assert.IsNull(game.PapulatusGateFrame());
+        Assert.IsFalse(game.TryUsePapulatusTimeGate());
+        var room = new PapulatusRoomEvent(PapulatusData.BattleMap, new short[6], [-1, -1, -1, -1, -1, -1], -1, 0, 0, 0, 0, -1, -1, 0, 0,
+            RouletteLeftMs: 60000, RouletteMinutes: 150, RoulettePcts: [100, 1, 0, 10, 1, 100]);
+        TestGame.Call(game, "ApplyPapulatusRoom", room);
+        StringAssert.StartsWith(game.PapulatusGateFrame()!.Image, "papulatus/gate_1/");
+        Assert.IsTrue(game.TryUsePapulatusTimeGate());
+        mover.X += PapulatusData.TimeGateInteractHalfW + 1;
+        Assert.IsFalse(game.TryUsePapulatusTimeGate());
+        TestGame.Call(game, "ApplyPapulatusRoom", room with { RouletteSealedMask = 2 });
+        StringAssert.StartsWith(game.PapulatusGateFrame()!.Image, "papulatus/gate_2/");
+        TestGame.Call(game, "ApplyPapulatusRoom", room with { RouletteSealedMask = 2, RouletteMinutes = 240 });
+        StringAssert.StartsWith(game.PapulatusGateFrame()!.Image, "papulatus/gate_1/");
+        TestGame.Call(game, "ApplyPapulatusRoom", room with { RouletteLeftMs = 0 });
+        Assert.IsNull(game.PapulatusGateFrame());
+        mover.X = PapulatusData.TimeGateX;
+        Assert.IsFalse(game.TryUsePapulatusTimeGate());
+    }
+
+    [TestMethod]
     public void CraneHold_FollowsHead_ThenReleasesOnDeathExitAndDrop()
     {
         using var game = TestGame.Loaded("cpap-hold.png", new CharaSlot { Level = 200 });

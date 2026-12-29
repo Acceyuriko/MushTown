@@ -277,9 +277,11 @@ public static class PapulatusData
     public const byte RouletteAllSealedMask = 0b0011_1111;
     public const int TimeGateInteractHalfW = 80;
     public const int TimeGateInteractHalfH = 55;
-    public const int ClockfaceCenterX = 281;
-    public const int ClockfaceCenterY = -180;
-    public const int ClockfaceRadius = 126;
+    // Map 220080300: clock/2 anchor and reactor/7 art. The interactive portal is timeGate00.
+    public const int ClockAnchorX = 1;
+    public const int ClockAnchorY = -147;
+    public const int TimeGateArtX = -185;
+    public const int TimeGateArtY = 34;
 
     // From assets/papulatus/config.json heal_Mission.hp: 0%, 1%, 10%, 100%.
     // [未核实] Exact sector probability weights when chaos setCount sums to 7 (>6); guarantees >=1 x 0% and >=1 x 100%.

@@ -23,6 +23,10 @@ public static class Layout
     public static (int X, int Y) BossTimer = (575, 30); // the time left box of a boss battle map (216x56)
     public static int[] BossTimerX = { 85, 105, 152, 173 }; // in that box: minute tens and units, second tens and units
     public static int BossTimerY = 12;
+    public static (int X, int Y) PapulatusClock = (-142, -140); // heal/backgrnd top left relative to map clock/2
+    public static (int X, int Y) PapulatusAlarm = (613, 89);
+    public static int[] PapulatusAlarmDigits = { 62, 87, 104, 10 }; // minute, second tens and units, y
+    public static int[] PapulatusHealDigits = { 148, 157, 22 }; // second tens and units, y on heal/backgrnd
     public static (int X, int Y) Notice = (683, 144); // the prompt frame (FloatNotice): its middle and its top
     public static int NoticeTextY = 20; // the words' top under the frame's (WZ FloatNotice/0/y)
     public static (int X, int Y) BossDeath = (486, 30); // the death count box (89x56)
@@ -49,6 +53,10 @@ public static class Layout
         var bossTimer = GetPoint(root, "bosstimer", BossTimer);
         var bossTimerX = GetInts(root, "bosstimerx", BossTimerX);
         int bossTimerY = GetInt(root, "bosstimery", BossTimerY);
+        var papulatusClock = GetPoint(root, "papulatusclock", PapulatusClock);
+        var papulatusAlarm = GetPoint(root, "papulatusalarm", PapulatusAlarm);
+        var papulatusAlarmDigits = GetInts(root, "papulatusalarmdigits", PapulatusAlarmDigits);
+        var papulatusHealDigits = GetInts(root, "papulatushealdigits", PapulatusHealDigits);
         var notice = GetPoint(root, "notice", Notice);
         int noticeTextY = GetInt(root, "noticetexty", NoticeTextY);
         var bossDeath = GetPoint(root, "bossdeath", BossDeath);
@@ -59,6 +67,7 @@ public static class Layout
         Plate = plate; HpMp = hpmp; Qslot = qslot; QslotCap = qslotCap; QslotPitch = qslotPitch; QslotSelect = qslotSelect;
         BossIcon = bossIcon; BossBar = bossBar; BossW = bossW; BossPct = bossPct;
         BossTimer = bossTimer; BossTimerX = bossTimerX; BossTimerY = bossTimerY;
+        PapulatusClock = papulatusClock; PapulatusAlarm = papulatusAlarm; PapulatusAlarmDigits = papulatusAlarmDigits; PapulatusHealDigits = papulatusHealDigits;
         Notice = notice; NoticeTextY = noticeTextY;
         BossDeath = bossDeath; BossDeathX = bossDeathX; BossDeathY = bossDeathY; BossDeathDx = bossDeathDx; BossDeathDy = bossDeathDy;
     }

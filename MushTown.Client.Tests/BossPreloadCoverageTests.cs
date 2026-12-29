@@ -241,6 +241,16 @@ public sealed class BossPreloadCoverageTests
             Assert.AreEqual(reads, resources.SyncLoads);
             TestGame.Call(game, "SendBossReadyIfDue");
             Assert.AreEqual(map, TestGame.Get<int>(game, "_bossReadySentMap"));
+            if (map == PapulatusData.BattleMap)
+            {
+                var room = game.PapulatusRoomState!.Value with { LaserPair = -1, RouletteLeftMs = 45000, RouletteMinutes = 150, RoulettePcts = [1, 10, 100, 0, 10, 1] };
+                foreach (var state in new[] { room, room with { RouletteSealedMask = 2 }, room with { RouletteLeftMs = 0, AlarmLeftMs = 24000 } })
+                {
+                    TestGame.Call(game, "ApplyPapulatusRoom", state);
+                    TestGame.Call(game, "Draw", new Microsoft.Xna.Framework.GameTime());
+                    Assert.AreEqual(reads, resources.SyncLoads);
+                }
+            }
 
             Enter(PrincessNoData.WaitingMap);
             reads = resources.SyncLoads;
@@ -251,6 +261,9 @@ public sealed class BossPreloadCoverageTests
             if (map == PapulatusData.BattleMap)
             {
                 CheckMissingFrame(map, "effect/atom_60/start/0.png");
+                CheckMissingFrame(map, "papulatus/heal/hand/hour.png");
+                CheckMissingFrame(map, "papulatus/alarm/num/4.png");
+                CheckMissingFrame(map, "papulatus/gate_1/15.png");
                 var body = TestGame.Get<Dictionary<int, MobData>>(game, "_mobData")[PapulatusData.Phase1Mob];
                 CheckMissingFrame(map, body.Actions[0].Frames[0].Image);
             }

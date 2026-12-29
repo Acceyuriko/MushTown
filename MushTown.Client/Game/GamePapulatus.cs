@@ -11,6 +11,9 @@ public partial class MushTownGame
     private PapulatusRoomEvent? _cpapRoom;
     private const string CraneMiddle = "papulatus/crane_middle/0.png";
     private string[]? _cpapImages;
+    private Dictionary<string, UiFrame> _cpapClock = null!;
+    private UiFramesData _cpapGateOpen = null!;
+    private UiFramesData _cpapGateBlocked = null!;
     private UiFramesData? _cpapTweezerIdleBack;
     private UiFramesData? _cpapTweezerHoldFront;
     private UiFramesData? _cpapTweezerHoldBack;
@@ -120,6 +123,10 @@ public partial class MushTownGame
             return seq;
         }
 
+        _cpapClock = LoadJson<Dictionary<string, UiFrame>>(Path.Combine(_assetsDir, "papulatus", "clock.json"));
+        paths.AddRange(_cpapClock.Values.Select(f => f.Image));
+        _cpapGateOpen = Sequence("gate_1");
+        _cpapGateBlocked = Sequence("gate_2");
         _cpapTweezerIdleBack = Sequence("crane_tweezer_idle_back");
         _cpapTweezerHoldFront = Sequence("crane_tweezer_hold_front");
         _cpapTweezerHoldBack = Sequence("crane_tweezer_hold_back");
@@ -161,6 +168,58 @@ public partial class MushTownGame
             ms -= frame.Delay;
         }
         return null;
+    }
+
+    private PapulatusRoomEvent? PapulatusRoulette =>
+        _mapSession.Id == PapulatusData.BattleMap && _cpapRoom is { RouletteLeftMs: > 0, RoulettePcts.Length: PapulatusData.RouletteSectorCount }
+            ? _cpapRoom : null;
+
+    private void DrawClockPart(string key, int x, int y, float angle = 0)
+    {
+        var f = _cpapClock[key];
+        _spriteBatch.Draw(_textures[f.Image], new Vector2(x, y), null, Color.White, angle, new Vector2(f.Ox, f.Oy), 1f, SpriteEffects.None, 0);
+    }
+
+    internal static (float Hour, float Minute) PapulatusAngles(int minutes) =>
+        (MathF.Tau * minutes / PapulatusData.RouletteTotalMinutes, MathF.Tau * (minutes % 60) / 60);
+
+    private void DrawPapulatusClock(PapulatusRoomEvent room)
+    {
+        // Align the identical base on heal/backgrnd (row 277) with map clock/0 (Y = -10).
+        int x = PapulatusData.ClockAnchorX + Layout.PapulatusClock.X - _camera.X;
+        int y = PapulatusData.ClockAnchorY + Layout.PapulatusClock.Y - _camera.Y;
+        // The layer origins are relative to backgrnd. The centre of layer:cover is the hand pivot.
+        var cover = _cpapClock["heal/layer:cover"];
+        var cap = _textures[cover.Image];
+        int cx = x - cover.Ox + cap.Width / 2, cy = y - cover.Oy + cap.Height / 2;
+        DrawClockPart("heal/backgrnd", x, y);
+        int sec = (room.RouletteLeftMs + 999) / 1000;
+        var d = Layout.PapulatusHealDigits;
+        DrawClockPart($"heal/num/{sec / 10}", x + d[0], y + d[2]);
+        DrawClockPart($"heal/num/{sec % 10}", x + d[1], y + d[2]);
+        int active = PapulatusData.RouletteSectorOf(room.RouletteMinutes);
+        for (int i = 0; i < PapulatusData.RouletteSectorCount; i++)
+        {
+            bool blocked = (room.RouletteSealedMask & (1 << i)) != 0;
+            string key = blocked ? "blocked" : Array.IndexOf(PapulatusData.RouletteHealPool, room.RoulettePcts![i]).ToString();
+            DrawClockPart($"heal/timeArea/{i}/{key}", cx, cy);
+        }
+        DrawClockPart($"heal/timeArea/{active}/focused", cx, cy);
+        DrawClockPart("heal/layer:sec", x, y);
+        DrawClockPart("heal/layer:gradation", x, y);
+        var (hour, minute) = PapulatusAngles(room.RouletteMinutes);
+        DrawClockPart("heal/hand/min", cx, cy, minute);
+        DrawClockPart("heal/hand/hour", cx, cy, hour);
+        DrawClockPart("heal/layer:cover", x, y);
+    }
+
+    internal UiFrame? PapulatusGateFrame()
+    {
+        if (PapulatusRoulette is not { } room) return null;
+        // Only show the up arrow when the sector under the red hand can still be sealed.
+        int sector = PapulatusData.RouletteSectorOf(room.RouletteMinutes);
+        var gate = (room.RouletteSealedMask & (1 << sector)) == 0 ? _cpapGateOpen : _cpapGateBlocked;
+        return PapulatusFrame(gate, (int)TimeMs, 0);
     }
 
     private void DrawPapulatusCranes(bool front)
@@ -367,11 +426,13 @@ public partial class MushTownGame
             ApplySpawnFull(920, PapulatusData.LowDarkstarMob, -520, PapulatusData.GroundY, 100_000_000L, 100_000_000L, true, "stand", 0);
             ApplySpawnFull(921, PapulatusData.LowDarkstarMob, 240, PapulatusData.GroundY, 100_000_000L, 100_000_000L, false, "stand", 0);
             ApplySpawnFull(922, PapulatusData.HighDarkstarMob, -360, 46, 200_000_000L, 200_000_000L, true, "stand", 0);
-            _mover.X = PapulatusData.TimeGateX;
-            _mover.Y = PapulatusData.TimeGateY;
+            bool outset = name.Contains("open", StringComparison.Ordinal);
+            bool sealedSector = name.Contains("sealed", StringComparison.Ordinal);
+            bool right = name.Contains("right", StringComparison.Ordinal);
+            (_mover.X, _mover.Y) = outset ? (0, PapulatusData.GroundY) : right ? (325, -8) : (PapulatusData.TimeGateX, PapulatusData.TimeGateY);
             _cpapRoom = new PapulatusRoomEvent(
                 _mapSession.Id,
-                new short[] { 110, 180, 90, 60, 130, 150 },
+                new short[6],
                 new[] { -1, -1, -1, -1, -1, -1 },
                 LaserPair: -1,
                 LaserAngle0: 0f, LaserAngle1: 0f,
@@ -379,9 +440,9 @@ public partial class MushTownGame
                 LaserBlock0: -1, LaserBlock1: -1,
                 AlarmLeftMs: 0,
                 ExplosionMs: 0,
-                RouletteLeftMs: 45_000,
-                RouletteMinutes: 150,
-                RouletteSealedMask: 0b00_1001,
+                RouletteLeftMs: outset ? 60_000 : sealedSector ? 7_000 : 45_000,
+                RouletteMinutes: outset ? (short)0 : (short)150,
+                RouletteSealedMask: outset ? (byte)0 : sealedSector ? (byte)0b00_1011 : (byte)0b00_1001,
                 RoulettePcts: new byte[] { 100, 10, 1, 0, 100, 1 });
             SnapCamera();
             return true;

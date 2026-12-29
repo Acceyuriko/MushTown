@@ -79,6 +79,39 @@ public static partial class Export
         summary["systemMsg"] = DumpSimpleNode(cfg.Nodes["systemMsg"]);
         WriteJson(Path.Combine(papDir, "config.json"), summary);
 
+        // UIWindow6/bossPapulatus: keep each original origin, including the hand pivots.
+        var ui = WzRoot.LoadCategory(ExporterPaths.DataDir, "UI");
+        var clock = new Dictionary<string, UiFrame>();
+        void ClockPart(string key)
+        {
+            var node = ui.Find($"UIWindow6.img/bossPapulatus/{key}");
+            var (png, origin) = WzNodeUtil.ReadCanvas(baseRoot, node);
+            if (png == null || origin == null) throw new InvalidDataException($"missing Papulatus clock part {key}");
+            string image = $"papulatus/{key.Replace(':', '_')}.png";
+            SaveOnce(png, Path.Combine(outDir, image), saved);
+            clock[key] = new UiFrame { Image = image, Ox = origin.X, Oy = origin.Y };
+        }
+        foreach (string key in new[] { "alarm/timer", "heal/backgrnd", "heal/layer:sec", "heal/layer:cover", "heal/layer:gradation", "heal/hand/hour", "heal/hand/min" })
+            ClockPart(key);
+        for (int i = 0; i < 10; i++)
+        {
+            ClockPart($"alarm/num/{i}");
+            ClockPart($"heal/num/{i}");
+        }
+        for (int i = 0; i < PapulatusData.RouletteSectorCount; i++)
+            foreach (string part in new[] { "0", "1", "2", "3", "blocked", "focused" })
+                ClockPart($"heal/timeArea/{i}/{part}");
+        WriteJson(Path.Combine(papDir, "clock.json"), clock);
+
+        // 2208011 state 0 is transparent. States 1 and 2 are the gate with and without its up arrow.
+        var reactor = WzRoot.LoadCategory(ExporterPaths.DataDir, "Reactor");
+        foreach (int state in new[] { 1, 2 })
+        {
+            var gate = ReadEffectSeq(baseRoot, reactor.Find($"2208011.img/{state}"), $"papulatus/gate_{state}", outDir, saved, 120);
+            if (gate.Frames.Count != 16) throw new InvalidDataException($"missing Papulatus gate state {state}");
+            WriteJson(Path.Combine(papDir, $"gate_{state}.json"), gate);
+        }
+
         // 2. ObtacleAtom 60 (purple clockwork) and 61 (orange clockwork)
         var effect = WzRoot.LoadCategory(ExporterPaths.DataDir, "Effect");
         foreach (int atomId in new[] { 60, 61 })

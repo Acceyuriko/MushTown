@@ -287,6 +287,11 @@ public partial class MushTownGame
             foreach (var item in _mapSession.Map.Objs)
             {
                 if (item.Layer != layer) continue;
+                if (item.Tags == "clock" && PapulatusRoulette is { } roulette)
+                {
+                    DrawPapulatusClock(roulette);
+                    continue;
+                }
                 // Von Bon's 9 Pt01gate..Pt09gate purple cracks: only the single portal chosen for this Space-Time Collapse shows.
                 if (_mapSession.Id == CraData.VonBonMap && item.Image.EndsWith("gate/8.png", StringComparison.Ordinal))
                 {
@@ -312,6 +317,9 @@ public partial class MushTownGame
             var f = p.Portal.Frames[p.Frame];
             DrawTexture(f.Image, p.Portal.X + f.Dx, p.Portal.Y + f.Dy, false);
         }
+
+        if (PapulatusGateFrame() is { } gate)
+            DrawTexture(gate.Image, PapulatusData.TimeGateArtX - gate.Ox, PapulatusData.TimeGateArtY - gate.Oy, false);
 
         // reactors (the altar) stand on the ground behind the characters, over the tiles
         foreach (var r in _mapSession.Reactors)

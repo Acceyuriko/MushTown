@@ -591,120 +591,22 @@ public partial class MushTownGame
         if (room.AlarmLeftMs > 0)
         {
             int sec = (room.AlarmLeftMs + 999) / 1000;
-            var alarmTex = gfx.Ui.GetSized($"ALARM  00:{sec:D2}", 13);
-            int ax = (GameWidth - alarmTex.Width - 28) / 2, ay = 92;
-            gfx.Sb.Draw(gfx.Pixel, new Rectangle(ax, ay, alarmTex.Width + 28, alarmTex.Height + 10), new Color(110, 18, 42, 225));
-            gfx.Sb.Draw(gfx.Pixel, new Rectangle(ax, ay + alarmTex.Height + 8, alarmTex.Width + 28, 2), new Color(255, 110, 110));
-            gfx.Sb.Draw(alarmTex, new Vector2(ax + 14, ay + 5), Color.White);
+            var (x, y) = Layout.PapulatusAlarm;
+            var d = Layout.PapulatusAlarmDigits;
+            DrawClockPart("alarm/timer", x, y);
+            DrawClockPart($"alarm/num/{sec / 60}", x + d[0], y + d[3]);
+            DrawClockPart($"alarm/num/{sec / 10 % 6}", x + d[1], y + d[3]);
+            DrawClockPart($"alarm/num/{sec % 10}", x + d[2], y + d[3]);
         }
         if (room.BombLeftMs > 0)
         {
             int bsec = (room.BombLeftMs + 999) / 1000;
             var bombTex = gfx.Ui.GetSized($"BOMB  00:{bsec:D2}  DEAL {PapulatusData.BombDamageThresholdPct}% DMG!", 13);
-            int bx = (GameWidth - bombTex.Width - 28) / 2, by = room.AlarmLeftMs > 0 ? 128 : 92;
+            int bx = (GameWidth - bombTex.Width - 28) / 2, by = room.AlarmLeftMs > 0 ? Layout.PapulatusAlarm.Y + _textures[_cpapClock["alarm/timer"].Image].Height : 92;
             gfx.Sb.Draw(gfx.Pixel, new Rectangle(bx, by, bombTex.Width + 28, bombTex.Height + 10), new Color(145, 72, 12, 230));
             gfx.Sb.Draw(gfx.Pixel, new Rectangle(bx, by + bombTex.Height + 8, bombTex.Width + 28, 2), new Color(255, 200, 75));
             gfx.Sb.Draw(bombTex, new Vector2(bx + 14, by + 5), Color.White);
         }
-        if (room.RouletteLeftMs > 0 && room.RoulettePcts is { Length: PapulatusData.RouletteSectorCount })
-            DrawPapulatusRouletteHud(gfx, room);
-    }
-
-    private void DrawPapulatusRouletteHud(UiGfx gfx, PapulatusRoomEvent room)
-    {
-        int cx = PapulatusData.ClockfaceCenterX - _camera.X;
-        int cy = PapulatusData.ClockfaceCenterY - _camera.Y + ShakeY;
-        int r = PapulatusData.ClockfaceRadius;
-        int active = PapulatusData.RouletteSectorOf(room.RouletteMinutes);
-
-        // Dark circular clock dial backing drawn from horizontal scanline spans (no extra textures needed).
-        for (int dy = -r; dy <= r; dy++)
-        {
-            int halfW = (int)MathF.Sqrt(Math.Max(0, r * r - dy * dy));
-            gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx - halfW, cy + dy, halfW * 2, 1), new Color(14, 18, 32, 200));
-        }
-
-        // Six sector spokes and per-sector value labels / sealed badges / active white border.
-        for (int i = 0; i < PapulatusData.RouletteSectorCount; i++)
-        {
-            float a0 = (-90f + i * 60f) * MathF.PI / 180f;
-            float a1 = (-90f + (i + 1) * 60f) * MathF.PI / 180f;
-            float am = (a0 + a1) * 0.5f;
-            bool sealed_ = (room.RouletteSealedMask & (1 << i)) != 0;
-            bool isActive = i == active;
-
-            // Spoke divider
-            DrawHudLine(gfx, cx, cy, cx + MathF.Cos(a0) * r, cy + MathF.Sin(a0) * r, 2f, new Color(165, 185, 220, 175));
-
-            // Outer sector arc (white thick highlight on active sector, muted rim otherwise)
-            Color rimColor = isActive ? Color.White : sealed_ ? new Color(75, 80, 95, 180) : new Color(130, 165, 215, 200);
-            float rimThick = isActive ? 5f : 2f;
-            for (int step = 0; step < 6; step++)
-            {
-                float s0 = a0 + (a1 - a0) * (step / 6f);
-                float s1 = a0 + (a1 - a0) * ((step + 1) / 6f);
-                DrawHudLine(gfx, cx + MathF.Cos(s0) * r, cy + MathF.Sin(s0) * r, cx + MathF.Cos(s1) * r, cy + MathF.Sin(s1) * r, rimThick, rimColor);
-            }
-            if (isActive)
-            {
-                DrawHudLine(gfx, cx, cy, cx + MathF.Cos(a0) * r, cy + MathF.Sin(a0) * r, 3.5f, Color.White);
-                DrawHudLine(gfx, cx, cy, cx + MathF.Cos(a1) * r, cy + MathF.Sin(a1) * r, 3.5f, Color.White);
-            }
-
-            // Sector label pill
-            byte pct = room.RoulettePcts![i];
-            int lx = cx + (int)(MathF.Cos(am) * (r * 0.63f));
-            int ly = cy + (int)(MathF.Sin(am) * (r * 0.63f));
-            Color pillBg = sealed_
-                ? new Color(55, 58, 68, 235)
-                : pct switch
-                {
-                    0 => new Color(40, 88, 145, 230),
-                    1 => new Color(36, 128, 72, 230),
-                    10 => new Color(195, 130, 22, 230),
-                    _ => new Color(185, 38, 48, 235),
-                };
-            string text = sealed_ ? "SEALED" : $"{pct}%";
-            var lbl = gfx.Ui.GetSized(text, sealed_ ? 10 : 12);
-            int pw = lbl.Width + 10, ph = lbl.Height + 4;
-            gfx.Sb.Draw(gfx.Pixel, new Rectangle(lx - pw / 2, ly - ph / 2, pw, ph), pillBg);
-            if (isActive)
-            {
-                gfx.Sb.Draw(gfx.Pixel, new Rectangle(lx - pw / 2 - 1, ly - ph / 2 - 1, pw + 2, 1), Color.White);
-                gfx.Sb.Draw(gfx.Pixel, new Rectangle(lx - pw / 2 - 1, ly + ph / 2, pw + 2, 1), Color.White);
-            }
-            gfx.Sb.Draw(lbl, new Vector2(lx - lbl.Width / 2, ly - lbl.Height / 2), sealed_ ? new Color(195, 195, 205) : Color.White);
-        }
-
-        // Red short hand pointing clockwise at current minute angle
-        float handRad = (-90f + (room.RouletteMinutes / (float)PapulatusData.RouletteTotalMinutes) * 360f) * MathF.PI / 180f;
-        DrawHudLine(gfx, cx, cy, cx + MathF.Cos(handRad) * (r * 0.72f), cy + MathF.Sin(handRad) * (r * 0.72f), 5f, new Color(255, 58, 68));
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx - 7, cy - 7, 14, 14), new Color(255, 230, 140));
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(cx - 4, cy - 4, 8, 8), new Color(185, 30, 40));
-
-        // Countdown banner above dial
-        int sec = (room.RouletteLeftMs + 999) / 1000;
-        var timerTex = gfx.Ui.GetSized($"TIME TRAVEL  00:{sec:D2}", 13);
-        int tx = cx - timerTex.Width / 2 - 10, ty = cy - r - 30;
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(tx, ty, timerTex.Width + 20, timerTex.Height + 6), new Color(24, 34, 68, 225));
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(tx, ty + timerTex.Height + 4, timerTex.Width + 20, 2), new Color(130, 195, 255));
-        gfx.Sb.Draw(timerTex, new Vector2(tx + 10, ty + 3), Color.White);
-
-        // Prompt above timeGate00 (-185, 52)
-        int gx = PapulatusData.TimeGateX - _camera.X;
-        int gy = PapulatusData.TimeGateY - _camera.Y + ShakeY - 78;
-        var gateTex = gfx.Ui.GetSized("SEAL [UP]", 11);
-        gfx.Sb.Draw(gfx.Pixel, new Rectangle(gx - gateTex.Width / 2 - 6, gy - 2, gateTex.Width + 12, gateTex.Height + 4), new Color(22, 32, 58, 210));
-        gfx.Sb.Draw(gateTex, new Vector2(gx - gateTex.Width / 2, gy), new Color(255, 240, 140));
-    }
-
-    private static void DrawHudLine(UiGfx gfx, float x0, float y0, float x1, float y1, float thick, Color color)
-    {
-        float dx = x1 - x0, dy = y1 - y0;
-        float len = MathF.Sqrt(dx * dx + dy * dy);
-        if (len < 0.5f) return;
-        float angle = MathF.Atan2(dy, dx);
-        gfx.Sb.Draw(gfx.Pixel, new Vector2(x0, y0), null, color, angle, new Vector2(0, 0.5f), new Vector2(len, thick), SpriteEffects.None, 0f);
     }
 
     // The HP/MP bars chase the live share instead of jumping: a simple

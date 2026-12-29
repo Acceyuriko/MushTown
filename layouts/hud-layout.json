@@ -48,6 +48,10 @@
     173
   ],
   "bosstimery": 12,
+  "papulatusclock": [-142, -140],
+  "papulatusalarm": [613, 89],
+  "papulatusalarmdigits": [62, 87, 104, 10],
+  "papulatushealdigits": [148, 157, 22],
   "notice": [
     683,
     144
