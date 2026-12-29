@@ -141,7 +141,7 @@ public sealed partial class MobWorld
         if (boss == null) return;
 
         var arenaHere = players.Where(p => p.map == c.Map && !Players.IsDead(p.id)).ToList();
-        var roomPlayers = players.Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).ToList();
+        var roomPlayers = _tickPlayers.Where(p => p.map is CygnusData.BattleMap or CygnusData.BanishMap).ToList();
 
         // Always tick active orbs, fires, reverse bombs, Shinsoo, and Mihile reflect even if Cygnus is bound.
         TickCygnusOrbs(c, ms, arenaHere);

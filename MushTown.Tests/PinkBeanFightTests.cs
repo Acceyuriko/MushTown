@@ -482,6 +482,28 @@ public sealed class PinkBeanFightTests
     }
 
     [TestMethod]
+    public void BodyA3_ExpiresWhileOnlyPlayerIsDead_WithoutHittingOnRevive()
+    {
+        var (world, fight, _) = NewFight(seed: 5);
+        var body = world.SpawnPinkBeanBody(fight, stage: 1, 0, PinkBeanData.BattleGroundY, facingRight: false);
+        var pending = world.ScheduleBodyAttack(fight, body, 3);
+        int x = pending.ColumnXs[0];
+        Assert.IsTrue(world.Events.Take<AreaWarningEvent>().Any(w => w.X == x));
+        var players = new List<(int, int, float, float)> { (1, PinkBeanData.BattleMap, x, PinkBeanData.BattleGroundY) };
+
+        world.CountDeath(PinkBeanData.BattleMap, 1);
+        world.SetDead(1, true);
+        world.Tick(pending.DelayMs, players);
+        Assert.AreSame(body, world.FindMob(fight.BodyUid));
+        Assert.AreEqual(0, fight.PendingAttacks.Count);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count);
+
+        world.SetDead(1, false);
+        world.Tick(50, players);
+        Assert.AreEqual(0, world.Events.Take<FixedHurtEvent>().Count);
+    }
+
+    [TestMethod]
     public void RexA3_InflictsPoison_ArielReflects_RexDoesNot_AndTransitionClearsGreenMist()
     {
         var (world, fight, _) = NewFight();

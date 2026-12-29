@@ -118,7 +118,8 @@ public sealed partial class MobWorld
     private bool _inTick; // true while Tick runs: fight spawns/takes ride this tick's lists, else the pending ones
     private List<Move> _moves = new();
     private List<Hurt> _hurts = new();
-    private List<(int id, int map, float x, float y)> _tickPlayers = new(); // this tick's players, for the mob steps and Ifrit
+    private List<(int id, int map, float x, float y)> _tickPlayers = new();
+    private List<(int id, int map, float x, float y)> _tickTargets = new();
     private readonly HashSet<int> _altarSummoned = new(); // maps whose altar sacrifice already fired: one boss per room, so it is cleared when the room closes (TickRooms)
     private readonly Dictionary<int, BossFight> _bossFights = new(); // the running boss fight of each map (Chaos Zakum)
     private readonly Dictionary<int, GolluxFight> _golluxFights = new(); // Hard Gollux 3-phase fight (863010600)
@@ -397,6 +398,10 @@ public sealed partial class MobWorld
         _inTick = true;
         foreach (var p in players) JoinRoom(p.map, p.id);
         TickRooms(roomMs ?? ms, players);
+        // Room membership includes dead players. Bosses and their summons only hunt living participants.
+        _tickTargets = _rooms.Count == 0 ? players : players.Where(p =>
+            !_rooms.TryGetValue(RoomKey(p.map), out var room) ||
+            (!Players.IsDead(p.id) && room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) > 0)).ToList();
         foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out; the fight clock is 0 on that tick and runs from the next
         {
             if (fight.TickPending(ms)) BossArrives(fight, spawns);
@@ -427,25 +432,25 @@ public sealed partial class MobWorld
             TickBlasts(fight);
         }
         foreach (var gollux in _golluxFights.Values.ToList())
-            TickGollux(gollux, ms, players, moves, strikes);
+            TickGollux(gollux, ms, _tickTargets, moves, strikes);
         foreach (var pierre in _pierreFights.Values.ToList())
-            TickPierre(pierre, ms, players, moves);
+            TickPierre(pierre, ms, _tickTargets, moves);
         foreach (var vonBon in _vonBonFights.Values.ToList())
-            TickVonBon(vonBon, ms, players, moves);
+            TickVonBon(vonBon, ms, _tickTargets, moves);
         foreach (var queen in _queenFights.Values.ToList())
-            TickQueen(queen, ms, players, moves, strikes);
+            TickQueen(queen, ms, _tickTargets, moves, strikes);
         foreach (var vellum in _vellumFights.Values.ToList())
-            TickVellum(vellum, ms, players, moves);
+            TickVellum(vellum, ms, _tickTargets, moves);
         foreach (var cygnus in _cygnusFights.Values.ToList())
-            TickCygnus(cygnus, ms, players, moves, strikes);
+            TickCygnus(cygnus, ms, _tickTargets, moves, strikes);
         foreach (var pno in _pnoFights.Values.ToList())
-            TickPrincessNo(pno, ms, players, moves);
+            TickPrincessNo(pno, ms, _tickTargets, moves);
         foreach (var cpb in _cpbFights.Values.ToList())
-            TickPinkBean(cpb, ms, players, moves, strikes);
+            TickPinkBean(cpb, ms, _tickTargets, moves, strikes);
         foreach (var cpap in _cpapFights.Values.ToList())
-            TickPapulatus(cpap, ms, players, moves);
-        TickHazards(ms, players);
-        TickFixDec(ms, players);
+            TickPapulatus(cpap, ms, _tickTargets, moves);
+        TickHazards(ms, _tickTargets);
+        TickFixDec(ms, _tickTargets);
         _inTick = false;
         return new TickEvents(strikes, moves, hurts, spawns, takes, mobTakes);
     }
@@ -477,13 +482,11 @@ public sealed partial class MobWorld
     {
         // Gollux Veilstones march steadily toward x=0 inside TickGollux; skip random wandering here.
         if (_golluxFights.TryGetValue(m.Map, out var gf) && gf.VeilstoneUids.Contains(m.Uid)) return;
-        // The Zakum summons hunt the living only; every other mob sees all players. Lives only exist after EnterMap loaded the map.
-        var hunted = _bossFights.TryGetValue(m.Map, out var fight) && fight.IsStatue(m.Uid) ? _tickPlayers.Where(p => !Players.IsDead(p.id)).ToList() : _tickPlayers;
         var (x, y) = (m.X, m.Y);
-        m.Step(ms, _maps[m.Map], hunted, Players.IsProne);
+        m.Step(ms, _maps[m.Map], _tickTargets, Players.IsProne);
         m.Pose?.Step(ms, m.X != x || m.Y != y, m.Statuses.Has(MobStatusKind.Bind)); // the box of this moment, for what comes after
         FlushMarks(m); // the marks that ran out this step tell their owner to drop them
-        foreach (var p in _tickPlayers)
+        foreach (var p in _tickTargets)
         {
             if (p.map != m.Map) continue;
             if (!m.TryTouch(p.x, p.y, Players.IsProne(p.id))) continue;
@@ -1294,7 +1297,7 @@ public sealed partial class MobWorld
         if (g.Phase is < 1 or > 3) return;
         if (RequireBossReady && (!_rooms.TryGetValue(g.Map, out var room) || !room.Started)) return;
         var here = players.Where(p => p.map == g.Map).ToList();
-        var roomPlayers = players.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList();
+        var roomPlayers = _tickPlayers.Where(p => p.map is GolluxData.HeartMap or GolluxData.HeadMap).ToList();
 
         // P3 90-second timer always ticks once entered (even if players stepped back to Heart).
         if (g.Phase == 3)
@@ -1310,7 +1313,7 @@ public sealed partial class MobWorld
                 RaiseGolluxRoomState(g.Map, roomPlayers);
         }
 
-        if (here.Count == 0) return;
+        if (!_onMap.Contains(g.Map)) return;
 
         // P1 Jaw (9390600) full WZ attack kit (purple gas, orange inhale+pull, Exclude, left/right hand smacks).
         if (g.Phase == 1 && _golluxJawAis.TryGetValue(g.Map, out var jawAi))
@@ -1409,7 +1412,7 @@ public sealed partial class MobWorld
     }
 
     // The rooms, once a step. A room with no player on its map closes: the fight, the time, the death counts and what lies on the ground go, and the next one in finds a new room (user
-    // decision 2026-12-23). A fight ends too when nobody on the map has a death left. The time left is told each time it passes a whole second (the clients show
+    // decision 2026-12-23). Dead players still occupy the room until they leave. The time left is told each time it passes a whole second (the clients show
     // it as told). Who has to go back to the lobby is told each step until he has left: everyone when the time is up, and a player with no death left who is not
     // lying dead (he came back into the room that banished him).
     private void TickRooms(int ms, List<(int id, int map, float x, float y)> players)
@@ -1434,34 +1437,9 @@ public sealed partial class MobWorld
                                 ? players.Where(p => p.map is PinkBeanData.BattleMap or PinkBeanData.BanishMap).ToList()
                                 : players.Where(p => p.map == map).ToList();
             var battleHere = players.Where(p => p.map == map).ToList();
-            if (here.Count == 0 || here.All(p => room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) == 0))
-            {
-                if (here.Count > 0) room.Ended = true;
-                StopFight(map); // true too for an empty room
-                if (_golluxFights.TryGetValue(map, out var emptyG) && here.Count > 0)
-                    EndGolluxFight(emptyG, failed: true);
-                if (_pierreFights.TryGetValue(map, out var emptyP) && here.Count > 0)
-                    EndPierreFight(emptyP, failed: true);
-                if (_vonBonFights.TryGetValue(map, out var emptyVb) && here.Count > 0)
-                    EndVonBonFight(emptyVb, failed: true);
-                if (_queenFights.TryGetValue(map, out var emptyQ) && here.Count > 0)
-                    EndQueenFight(emptyQ, failed: true);
-                if (_vellumFights.TryGetValue(map, out var emptyV) && here.Count > 0)
-                    EndVellumFight(emptyV, failed: true);
-                if (_cygnusFights.TryGetValue(map, out var emptyC) && here.Count > 0)
-                    EndCygnusFight(emptyC, failed: true);
-                if (_pnoFights.TryGetValue(map, out var emptyPno) && here.Count > 0)
-                    EndPrincessNoFight(emptyPno, failed: true);
-                if (_cpbFights.TryGetValue(map, out var emptyCpb) && here.Count > 0)
-                    EndPinkBeanFight(emptyCpb, failed: true);
-                else if (isCpb && here.Count > 0)
-                    ClearPinkBeanMobs();
-                if (_cpapFights.TryGetValue(map, out var emptyCpap) && here.Count > 0)
-                    EndPapulatusFight(emptyCpap, failed: true);
-            }
             if (here.Count == 0)
             {
-                ClearHazards(map);
+                StopFight(map);
                 if (isGollux)
                 {
                     ClearGolluxRoom();
@@ -1573,7 +1551,7 @@ public sealed partial class MobWorld
         if (body != null) RemoveFightMob(body);
     }
 
-    // A fight is over (its body died, its room closed, or nobody in it has a death left). The altar stays used: only a new room summons again (TickRooms).
+    // A fight is over (its body died or its room closed). The altar stays used: only a new room summons again (TickRooms).
     // Stage 0 is told, the side platforms go down, and the fight's arms, regens, statues, flame and wall go. The body is the caller's.
     private void EndFight(BossFight fight)
     {
@@ -1608,7 +1586,7 @@ public sealed partial class MobWorld
     private void TickArmAttacks(BossFight fight)
     {
         bool Bound(int uid) => LiveByUid(uid)!.Statuses.Has(MobStatusKind.Bind);
-        var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => (p.id, BoxOf(p.id, p.x, p.y))).ToList();
+        var living = _tickTargets.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => (p.id, BoxOf(p.id, p.x, p.y))).ToList();
         foreach (var step in fight.TickGrabs(living, Players.IsInvincible, Bound, Random.Shared))
         {
             if (step.Action != null) PlayMobAction(step.ArmUid, step.Action);
@@ -1618,7 +1596,7 @@ public sealed partial class MobWorld
         }
         void Hit(Func<CharaBox, bool> inBox, int pct)
         {
-            foreach (var p in _tickPlayers)
+            foreach (var p in _tickTargets)
                 if (p.map == fight.Map && inBox(BoxOf(p.id, p.x, p.y)))
                     Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id));
         }
@@ -1635,10 +1613,10 @@ public sealed partial class MobWorld
         if (fight.Stage != 3) return;
         var body = LiveByUid(fight.BodyUid)!;
         var info = _maps[fight.Map].Info;
-        var living = _tickPlayers.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => p.x).ToList();
+        var living = _tickTargets.Where(p => p.map == fight.Map && !Players.IsDead(p.id)).Select(p => p.x).ToList();
         void Hit(Func<CharaBox, bool> hit, int pct, PlayerStatus? status = null)
         {
-            foreach (var p in _tickPlayers)
+            foreach (var p in _tickTargets)
                 if (p.map == fight.Map && hit(BoxOf(p.id, p.x, p.y)))
                     Events.Raise(new FixedHurtEvent(fight.Map, pct, p.id, Status: status));
         }
@@ -1675,7 +1653,7 @@ public sealed partial class MobWorld
     {
         if (!fight.FlameJudgeDue()) return;
         var flame = LiveByUid(fight.FlameUid)!;
-        foreach (var p in _tickPlayers)
+        foreach (var p in _tickTargets)
             if (p.map == fight.Map && BossFight.InFlameBox(flame.X, flame.Y, BoxOf(p.id, p.x, p.y)))
                 _hurts.Add(new Hurt(p.id, flame.Uid, flame.MobId, flame.Map, flame.Touch));
     }
@@ -1779,7 +1757,7 @@ public sealed partial class MobWorld
         else if (fight.ExplosionDue())
         {
             var body = LiveByUid(fight.BodyUid)!;
-            foreach (var p in _tickPlayers)
+            foreach (var p in _tickTargets)
                 if (p.map == fight.Map && BossFight.InExplosionBox(body.X, body.Y, BoxOf(p.id, p.x, p.y)))
                     Events.Raise(new FixedHurtEvent(fight.Map, BossFight.ExplosionDamagePct, p.id, Stun: true));
         }
@@ -1789,7 +1767,7 @@ public sealed partial class MobWorld
     private void TickBlasts(BossFight fight)
     {
         foreach (var (blast, x, y, facingRight) in fight.BlastsDue())
-            foreach (var p in _tickPlayers)
+            foreach (var p in _tickTargets)
                 if (p.map == fight.Map && blast.Reaches(MinionKit.Seen(BoxOf(p.id, p.x, p.y), x, y, facingRight)))
                     Events.Raise(new FixedHurtEvent(fight.Map, blast.Pct, p.id, Status: Random.Shared.Next(100) < blast.Prop ? blast.Status : null, NormalMob: blast.NormalMob));
     }

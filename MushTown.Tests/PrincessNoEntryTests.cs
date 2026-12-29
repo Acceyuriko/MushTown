@@ -176,7 +176,7 @@ public sealed class PrincessNoEntryTests
     }
 
     [TestMethod]
-    public void WaitingRoomTimeout_AndWipe_CleanupProperly()
+    public void WaitingRoomTimeout_AndLastDeathKeepsFight()
     {
         var world = new MobWorld(AssetsDir());
         world.EnterMap(PrincessNoData.WaitingMap);
@@ -193,14 +193,18 @@ public sealed class PrincessNoEntryTests
         world.Tick(100, []);
         Assert.IsFalse(world.HasRoomMap(PrincessNoData.WaitingMap));
 
-        // Wipe in 5th floor: all 5 deaths consumed -> room.Ended and boss removed.
         world.EnterMap(PrincessNoData.BattleMap);
         var fightRoom = world.JoinRoom(PrincessNoData.BattleMap, 1)!;
         for (int i = 0; i < PrincessNoData.MaxDeaths; i++)
             world.CountDeath(PrincessNoData.BattleMap, 1);
+        int uid = world.PrincessNoBossUid;
+        world.SetDead(1, true);
         Assert.AreEqual(0, fightRoom.Deaths[1]);
         world.Tick(100, [(1, PrincessNoData.BattleMap, PrincessNoData.ReviveX, PrincessNoData.BossGroundY)]);
-        Assert.IsTrue(fightRoom.Ended);
+        Assert.IsFalse(fightRoom.Ended);
+        Assert.IsTrue(world.IsPrincessNoBossAlive);
+        Assert.AreEqual(uid, world.PrincessNoBossUid);
+        world.Tick(100, []);
         Assert.IsFalse(world.IsPrincessNoBossAlive);
         Assert.AreEqual(0, world.PrincessNoBossUid);
     }

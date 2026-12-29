@@ -1340,12 +1340,11 @@ public sealed class ZakumBossFightTests
         Assert.AreEqual(5, room.Deaths[2]);
     }
 
-    // The counts run out for everybody on the map: the fight ends, the body and what came with it go. The room and its clock stay while they lie there.
     [TestMethod]
-    public void World_Room_NobodyHasACountLeft_TheFightEnds()
+    public void World_Room_NobodyHasACountLeft_FightContinuesUntilLastPlayerLeaves()
     {
         using var assets = ZakumAssets();
-        var (world, _) = ArrivedFight(assets);
+        var (world, body) = ArrivedFight(assets);
         var two = new List<(int id, int map, float x, float y)> { (1, Battle, 900, 86), (2, Battle, 900, 86) };
         world.Tick(100, two);
         var room = world.JoinRoom(Battle, 1)!;
@@ -1358,10 +1357,15 @@ public sealed class ZakumBossFightTests
         room.Deaths[2] = 0;
         world.SetDead(2, true);
         world.Tick(100, two);
-        Assert.IsNull(world.FightOf(Battle));
-        Assert.AreEqual(0, world.MobsOn(Battle).Count);
+        Assert.AreEqual(body.Uid, world.FightOf(Battle)!.BodyUid);
         Assert.AreSame(room, world.JoinRoom(Battle, 1));
         Assert.AreEqual(0, world.Events.Take<BossLeaveEvent>().Count);
+        world.Tick(100, [(2, Battle, 900, 86)]);
+        Assert.AreEqual(body.Uid, world.FightOf(Battle)!.BodyUid);
+        world.Tick(100, []);
+        Assert.IsNull(world.FightOf(Battle));
+        Assert.IsFalse(world.HasRoomMap(Battle));
+        Assert.AreEqual(0, world.MobsOn(Battle).Count);
     }
 
     // The 20 minutes are up: everybody on the map is sent back, dead or alive, again each step until he has left.
@@ -1626,7 +1630,9 @@ public sealed class ZakumBossFightTests
         }
         else KillAt(world, body);
         world.Tick(100, one);
-        Assert.IsNull(world.FightOf(Battle));
+        if (countsOut) Assert.AreEqual(body.Uid, world.FightOf(Battle)!.BodyUid);
+        else Assert.IsNull(world.FightOf(Battle));
+        world.SetDead(1, false);
         Assert.IsFalse(Sacrifice(), "the same room");
 
         world.Tick(100, new() { (1, 1, 0, 0) }); // he leaves: the room closes

@@ -178,9 +178,9 @@ public sealed partial class MobWorld
     {
         if (vb.Phase == 0) return;
         if (RequireBossReady && (!_rooms.TryGetValue(vb.Map, out var room) || !room.Started)) return;
-        var roomPlayers = players.Where(p => p.map is CraData.VonBonMap or CraData.VonBonRealmMap).ToList();
-        var arenaHere = roomPlayers.Where(p => p.map == vb.Map).ToList();
-        var realmHere = roomPlayers.Where(p => p.map == CraData.VonBonRealmMap).ToList();
+        var roomPlayers = _tickPlayers.Where(p => p.map is CraData.VonBonMap or CraData.VonBonRealmMap).ToList();
+        var arenaHere = players.Where(p => p.map == vb.Map).ToList();
+        var realmHere = players.Where(p => p.map == CraData.VonBonRealmMap).ToList();
         if (roomPlayers.Count == 0) return;
 
         var boss = LiveByUid(vb.BossUid);
@@ -220,7 +220,7 @@ public sealed partial class MobWorld
         }
 
         // Track realm occupancy so entering 105200520 always gives a 2s safe grace buffer before the soul attacks.
-        if (realmHere.Count == 0)
+        if (!_onMap.Contains(CraData.VonBonRealmMap))
         {
             vb.SoulOccupied = false;
             vb.SoulSwingWindupMs = 0;
@@ -233,7 +233,7 @@ public sealed partial class MobWorld
         }
 
         // Tick realm soul AI if players are inside 105200520.
-        if (vb.CollapseActive && LiveByUid(vb.SoulUid) is { } soul && realmHere.Count > 0)
+        if (vb.CollapseActive && LiveByUid(vb.SoulUid) is { } soul && vb.SoulOccupied)
             TickVonBonSoul(vb, soul, ms, realmHere, moves);
 
         // Tick active Temporal Cracks (191/1 +15s/s, 191/2 -15s/s) even during collapse so timers expire cleanly.
@@ -260,7 +260,7 @@ public sealed partial class MobWorld
         TickVonBonPendingAttacks(vb, ms, arenaHere);
 
         // Phase 4 (<=11%): falling 3-color clocks (ObtacleAtom 22/23/24) only while someone is in the main arena.
-        if (vb.Phase == 4 && arenaHere.Count > 0)
+        if (vb.Phase == 4 && _onMap.Contains(vb.Map))
         {
             vb.ClockDropCdMs -= ms;
             if (vb.ClockDropCdMs <= 0)
@@ -421,7 +421,11 @@ public sealed partial class MobWorld
             return;
         }
         var target = NearestLivePlayer(realmHere, soul.X);
-        if (target is not { } pl) { vb.SoulSwingWindupMs = 0; return; }
+        if (target is not { } pl)
+        {
+            vb.SoulSwingWindupMs = Math.Max(0, vb.SoulSwingWindupMs - ms);
+            return;
+        }
         float dx = pl.x - soul.X;
         if (vb.SoulSwingWindupMs > 0)
         {

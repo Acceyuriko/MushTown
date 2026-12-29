@@ -343,7 +343,7 @@ public class VonBonFightTests
     }
 
     [TestMethod]
-    public void VonBon_AndSoul_RespectBind_AndEndedRoomBlocksRestart()
+    public void VonBon_AndSoul_RespectBind_AndLastDeathKeepsFight()
     {
         var (world, fight) = CreateVonBonWorld();
         var boss = world.Lives.First(m => m.Uid == fight.BossUid);
@@ -378,13 +378,22 @@ public class VonBonFightTests
         Assert.AreEqual(soulX, soul.X, "Bound Von Bon soul must not move");
         Assert.AreEqual(0, world.Events.Take<MobActionEvent>().Count(), "Bound Von Bon soul must not swing");
 
-        // Wipe sets Ended = true and blocks reactor re-summon.
         var room = world.JoinRoom(CraData.VonBonMap, 1)!;
+        world.SetDead(1, true);
         room.Deaths[1] = 0;
-        world.Tick(100, players);
-        Assert.IsTrue(room.Ended);
+        soul.Statuses.Step(5_000);
+        fight.SoulSwingWindupMs = 700;
+        world.Tick(100, realmPlayers);
+        Assert.AreEqual(600, fight.SoulSwingWindupMs);
+        world.Tick(600, realmPlayers);
+        Assert.AreEqual(0, fight.SoulSwingWindupMs);
+        Assert.AreEqual(soulX, soul.X);
+        Assert.IsFalse(room.Ended);
+        Assert.IsNotNull(world.FindMob(fight.BossUid));
         Assert.IsFalse(world.TryClickReactor(CraData.VonBonMap, CraData.VonBonReactor));
         Assert.IsFalse(world.TryTriggerVonBonReactor(CraData.VonBonMap, CraData.VonBonReactorX, CraData.VonBonReactorY));
+        world.Tick(100, []);
+        Assert.IsFalse(world.HasRoomMap(CraData.VonBonMap));
     }
 
     [TestMethod]

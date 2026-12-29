@@ -29,7 +29,7 @@ public class VellumFightTests
     }
 
     [TestMethod]
-    public void Reactor1058021_ClickAndStrikeSummon_AndEndedRoomBlocksRestart()
+    public void Reactor1058021_ClickAndStrikeSummon_AndLastDeathKeepsFight()
     {
         var w1 = new MobWorld(RepoAssetsDir());
         w1.EnterMap(CraData.VellumMap);
@@ -42,12 +42,15 @@ public class VellumFightTests
         Assert.AreEqual(CraData.VellumMaxHp, w1.FindMob(f1!.BossUid)!.MaxHp);
         Assert.IsFalse(w1.TryClickReactor(CraData.VellumMap, CraData.VellumReactor));
 
-        // Wipe sets room.Ended = true and blocks re-summon.
         var room = w1.JoinRoom(CraData.VellumMap, 1)!;
+        w1.SetDead(1, true);
         room.Deaths[1] = 0;
         w1.Tick(100, p);
-        Assert.IsTrue(room.Ended);
+        Assert.IsFalse(room.Ended);
+        Assert.IsNotNull(w1.FindMob(f1.BossUid));
         Assert.IsFalse(w1.TryClickReactor(CraData.VellumMap, CraData.VellumReactor));
+        w1.Tick(100, []);
+        Assert.IsFalse(w1.HasRoomMap(CraData.VellumMap));
 
         // Strike near Reactor 1058021 also summons Vellum.
         var w2 = new MobWorld(RepoAssetsDir());

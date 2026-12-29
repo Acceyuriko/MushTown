@@ -145,7 +145,6 @@ public sealed partial class MobWorld
         if (p.Phase is < 1 or > 2) return;
         if (RequireBossReady && (!_rooms.TryGetValue(p.Map, out var room) || !room.Started)) return;
         var here = players.Where(pl => pl.map == p.Map).ToList();
-        if (here.Count == 0) return;
 
         // Tick cooldowns
         p.PurpleSwingCdMs = Math.Max(0, p.PurpleSwingCdMs - ms);
@@ -170,7 +169,7 @@ public sealed partial class MobWorld
             bool split = p.Phase == 2;
             p.HatDropCdMs += split ? CraData.PierreHatSplitIntervalMs : CraData.PierreHatIntervalMs;
             int count = split ? CraData.PierreHatSplitCount : CraData.PierreHatCount;
-            SpawnPierreHats(p, here, count);
+            if (here.Count > 0) SpawnPierreHats(p, here, count);
         }
 
         // Resolve delayed attacks (swing / push / red 3-hit combo) and 3-stage red teleport transitions.

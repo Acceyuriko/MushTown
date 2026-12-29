@@ -28,7 +28,7 @@ public class QueenFightTests
     }
 
     [TestMethod]
-    public void Reactor1058019_WakesOn4thClick_AndEndedRoomBlocksRestart()
+    public void Reactor1058019_WakesOn4thClick_AndLastDeathKeepsFight()
     {
         var world = new MobWorld(RepoAssetsDir());
         world.EnterMap(CraData.QueenMap);
@@ -51,12 +51,15 @@ public class QueenFightTests
         Assert.AreEqual(CraData.QueenMaxHp, world.Lives.First(m => m.Uid == fight.BossUid).MaxHp);
         Assert.IsFalse(world.TryClickReactor(CraData.QueenMap, CraData.QueenReactor));
 
-        // Wipe marks room.Ended = true and blocks re-summon.
         var room = world.JoinRoom(CraData.QueenMap, 1)!;
+        world.SetDead(1, true);
         room.Deaths[1] = 0;
         world.Tick(100, players);
-        Assert.IsTrue(room.Ended);
+        Assert.IsFalse(room.Ended);
+        Assert.IsNotNull(world.FindMob(fight.BossUid));
         Assert.IsFalse(world.TryClickReactor(CraData.QueenMap, CraData.QueenReactor));
+        world.Tick(100, []);
+        Assert.IsFalse(world.HasRoomMap(CraData.QueenMap));
     }
 
     [TestMethod]

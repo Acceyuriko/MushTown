@@ -389,7 +389,7 @@ public class PierreFightTests
     }
 
     [TestMethod]
-    public void BluePierre_OnlyFiresWhileMoving_BindFreezes_AndEndedRoomPreventsRespawn()
+    public void BluePierre_OnlyFiresWhileMoving_BindFreezes_AndLastDeathKeepsFight()
     {
         var (world, fight) = CreatePierreWorld();
         var purple = world.Lives.First(m => m.Uid == fight.SingleUid);
@@ -451,15 +451,15 @@ public class PierreFightTests
         Assert.IsTrue(blueTwin.X > bx, "Unbound Blue twin must keep moving");
         Assert.AreEqual(redTwin.Uid, fight.RedUid, "twin color swap must pause while a twin is bound");
 
-        // Death count hits 0 -> BossRoomState.Ended == true -> subsequent ticks must NOT respawn Pierre.
         var room = world.JoinRoom(CraData.PierreMap, 1)!;
+        world.SetDead(1, true);
         room.Deaths[1] = 0;
         world.Tick(100, rightPlayer);
-        Assert.IsTrue(room.Ended, "wipe must mark BossRoomState.Ended");
-        Assert.IsNull(world.PierreFightOf(CraData.PierreMap));
-        world.Tick(100, rightPlayer);
-        world.Tick(100, rightPlayer);
-        Assert.IsNull(world.PierreFightOf(CraData.PierreMap), "Ended room must never respawn Pierre on subsequent ticks");
+        Assert.IsFalse(room.Ended);
+        Assert.AreSame(fight, world.PierreFightOf(CraData.PierreMap));
+        Assert.IsTrue(world.Lives.Contains(redTwin));
+        world.Tick(100, []);
+        Assert.IsFalse(world.HasRoomMap(CraData.PierreMap));
     }
 
     [TestMethod]

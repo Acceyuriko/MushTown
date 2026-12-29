@@ -214,17 +214,15 @@ public sealed partial class MobWorld
         if (_rooms.TryGetValue(f.Map, out var room) && !room.Started) return;
 
         var battlePlayers = players.Where(p => p.map == f.Map && !Players.IsDead(p.id)).ToList();
-        var roomPlayers = players.Where(p => p.map is PinkBeanData.BattleMap or PinkBeanData.BanishMap).ToList();
+        var roomPlayers = _tickPlayers.Where(p => p.map is PinkBeanData.BattleMap or PinkBeanData.BanishMap).ToList();
 
         // Always tick active Ariel green mists & reflect timers even if the caster is bound/dead.
         TickPinkBeanMists(f, ms, battlePlayers);
         TickPinkBeanReflectTimers(f, ms, roomPlayers);
 
-        if (battlePlayers.Count == 0) return;
-
         if (!f.StatuesCleared)
         {
-            TickPinkBeanThrone(f, ms, strikes);
+            TickPinkBeanThrone(f, ms, battlePlayers, strikes);
             foreach (int sid in PinkBeanData.StatueIds)
             {
                 if (!f.StatueUids.TryGetValue(sid, out int suid)) continue;
@@ -302,7 +300,7 @@ public sealed partial class MobWorld
         }
     }
 
-    private void TickPinkBeanThrone(PinkBeanFight f, int ms, List<(Hit hit, int attacker)>? strikes)
+    private void TickPinkBeanThrone(PinkBeanFight f, int ms, List<(int id, int map, float x, float y)> battlePlayers, List<(Hit hit, int attacker)>? strikes)
     {
         var throne = LiveByUid(f.ThroneUid);
         if (throne == null || throne.Statuses.Has(MobStatusKind.Bind)) return;
@@ -314,7 +312,7 @@ public sealed partial class MobWorld
         if (f.ThroneSummonCdMs <= 0 && f.MiniBeanUids.Count < PinkBeanData.ThroneMiniBeanMaxAlive)
         {
             f.ThroneSkillCdMs = PinkBeanData.ThroneSkillIntervalMs;
-            CastThroneSummonMiniBeans(f, throne);
+            CastThroneSummonMiniBeans(f, throne, battlePlayers);
             return;
         }
 
@@ -424,7 +422,7 @@ public sealed partial class MobWorld
         f.BodyS7CdMs = Math.Max(0, f.BodyS7CdMs - ms);
 
         // Lock movement & new casts while animation is still playing (prevents sliding/moonwalk mid-swing).
-        if (f.BodyAnimLockMs > 0 || f.BodyTeleportLeftMs > 0) return;
+        if (battlePlayers.Count == 0 || f.BodyAnimLockMs > 0 || f.BodyTeleportLeftMs > 0) return;
 
         // Chase nearest player horizontally while no attack/skill animation or pending non-A3 hit is in flight.
         bool busy = f.PendingAttacks.Any(p => p.SourceUid == body.Uid && p.Action != "attack3");
@@ -691,7 +689,7 @@ public sealed partial class MobWorld
         f.StatueActionCds[sid] = actCd;
         f.StatueSkillCds[sid] = skCd;
 
-        if (f.PendingAttacks.Any(p => p.SourceUid == statue.Uid)) return;
+        if (battlePlayers.Count == 0 || f.PendingAttacks.Any(p => p.SourceUid == statue.Uid)) return;
 
         if (sid == PinkBeanData.MuninMob && f.MuninBanishCdMs <= 0 && TryScheduleMuninBanish(f, statue, battlePlayers))
             return;

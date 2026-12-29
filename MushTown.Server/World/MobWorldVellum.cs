@@ -109,7 +109,6 @@ public sealed partial class MobWorld
         if (v.Phase == 0) return;
         if (RequireBossReady && (!_rooms.TryGetValue(v.Map, out var room) || !room.Started)) return;
         var here = players.Where(pl => pl.map == v.Map).ToList();
-        if (here.Count == 0) return;
 
         var boss = LiveByUid(v.BossUid);
         if (boss == null) return;

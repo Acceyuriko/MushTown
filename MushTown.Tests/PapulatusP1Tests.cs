@@ -49,6 +49,55 @@ public sealed class PapulatusP1Tests
     }
 
     [TestMethod]
+    public void LastDeath_PreservesBossClockCranesAndPendingAttack_UntilDisconnect()
+    {
+        using var assets = CreatePapulatusAssets();
+        var (world, fight, boss) = StartP1(assets);
+        var (other, otherFight, _) = StartP1(assets);
+        const int map = PapulatusData.BattleMap;
+        var room = world.JoinRoom(map, 1)!;
+        int left = room.LeftMs;
+        float startX = boss.X;
+        world.CastPapulatusBlueClocks(fight, boss);
+        for (int i = 0; i < PapulatusData.MaxDeaths; i++) world.CountDeath(map, 1);
+        world.SetDead(1, true);
+        var crane = PapulatusData.Cranes[0];
+        var dead = new List<(int, int, float, float)> { (1, map, crane.X, crane.Y + crane.MoveBoundY + 110) };
+        world.Tick(crane.IdleUpMs, dead);
+        world.Tick(crane.MoveDownMs, dead);
+        Assert.AreSame(fight, world.PapulatusFightOf(map));
+        Assert.AreSame(boss, world.FindMob(fight.Phase1Uid));
+        Assert.AreEqual(left - crane.IdleUpMs - crane.MoveDownMs, room.LeftMs);
+        Assert.AreEqual(PapulatusFight.CranePhase.IdleDown, fight.Cranes[0].Phase);
+        Assert.IsFalse(fight.IsPlayerGrabbed(1));
+        Assert.AreEqual(0, fight.PendingP1Attacks.Count);
+        Assert.AreEqual(startX, boss.X);
+        Assert.AreEqual(0, world.Events.Take<BossLeaveEvent>().Count);
+        world.Tick(100, []);
+        Assert.IsFalse(world.HasRoomMap(map));
+        Assert.IsNull(world.PapulatusFightOf(map));
+        Assert.AreSame(otherFight, other.PapulatusFightOf(map));
+        Assert.AreEqual(PapulatusData.MaxDeaths, world.JoinRoom(map, 1)!.Deaths[1]);
+    }
+
+    [TestMethod]
+    public void Chase_OnlyLivingPlayer_ThenStopAfterTheyLeave()
+    {
+        using var assets = CreatePapulatusAssets();
+        var (world, fight, boss) = StartP1(assets);
+        const int map = PapulatusData.BattleMap;
+        world.SetDead(1, true);
+        fight.P1AnimLockMs = 0;
+        fight.P1ActionCdMs = 5000;
+        float x = boss.X;
+        world.Tick(100, [(1, map, x - 100, 179), (2, map, x + 400, 179)]);
+        Assert.IsTrue(boss.X > x);
+        float after = boss.X;
+        world.Tick(100, [(1, map, x - 100, 179)]);
+        Assert.AreEqual(after, boss.X);
+    }
+
+    [TestMethod]
     public void A1_BlueClocks_Deals70Pct_AndBindClearsWarning()
     {
         using var assets = CreatePapulatusAssets();

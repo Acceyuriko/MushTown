@@ -512,7 +512,7 @@ public sealed class GolluxRoomTests
     }
 
     [TestMethod]
-    public void Gollux_RespectsBind_AndEndedRoomPreventsRespawn()
+    public void Gollux_RespectsBind_AndLastDeathKeepsFight()
     {
         using var assets = new TempAssets();
         AddGolluxAssets(assets);
@@ -537,12 +537,16 @@ public sealed class GolluxRoomTests
             Assert.AreEqual(vx, veil.X, "Bound Veilstone must not advance toward center");
         }
 
-        // Deaths == 0 sets Ended = true and JoinRoom does not reopen Gollux fight.
         var room = world.JoinRoom(Head, 1)!;
+        world.SetDead(1, true);
         room.Deaths[1] = 0;
         world.Tick(100, players);
-        Assert.IsTrue(room.Ended);
-        world.JoinRoom(Head, 1);
-        Assert.AreEqual(0, fight.BossUid, "Ended Gollux room must not restart Boss");
+        Assert.IsFalse(room.Ended);
+        world.Tick(100, [(1, Heart, 0, 0)]);
+        Assert.AreSame(room, world.JoinRoom(Heart, 1));
+        Assert.AreSame(fight, world.GolluxOf(Head));
+        Assert.AreEqual(boss.Uid, fight.BossUid);
+        world.Tick(100, []);
+        Assert.IsFalse(world.HasRoomMap(Head));
     }
 }
