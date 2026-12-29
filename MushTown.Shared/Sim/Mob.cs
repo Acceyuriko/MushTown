@@ -49,6 +49,7 @@ public sealed class Mob : Component
     public float SpeedPct = 1f; // this mob's walk speed scale (fixed at spawn)
     public float TouchMs; // ms until this mob may touch again
     public bool Acting; // it plays an attack of its own (the server's MinionBrain): it stands where it is
+    public bool NoGrave; // a death child (WZ info/revive): its death leaves no grave, so it never respawns
     public long SelfDestructHp; // WZ selfDestruction.hp: at this HP or less it dies (0: none)
     public int PowerPct; // MobSkill 110: its body damage, in percent, while PowerMs runs
     public int PowerMs;

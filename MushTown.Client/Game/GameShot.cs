@@ -1347,7 +1347,9 @@ public partial class MushTownGame
         }
         ApplyWorldFx(world); // a hit that landed in this step may have started Ignite's wall or armed a blast
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
-        foreach (var m in _mobs.Values) if (m.Bound) m.Update(ms / 1000f); // the shot runs the world: a bound mob's aura advances (its pose stays frozen)
+        // The shot runs the world: its poses advance too (a normal mob's attack1
+        // and its effect frames show after --aiticks); a bound mob stays frozen.
+        foreach (var m in _mobs.Values) m.Update(ms / 1000f);
         ApplySpawns(ev.Spawns);
         foreach (var t in ev.Takes)
         {

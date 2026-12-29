@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MushTown.Server;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -399,8 +400,107 @@ public sealed class ArcaneRiverExportTests
                 Assert.AreEqual(int.Parse(Regex.Match(slots[i], @"attackRatio=(\d+)").Groups[1].Value), attacks[i].AttackRatio, $"mob {mobId} slot {i} ratio");
             }
         }
-        Assert.AreEqual(18, withBalls, "mobs carrying AttackBalls");
-        Assert.AreEqual(6, withEffects, "mobs carrying AttackEffects");
-        Assert.AreEqual(143, withHits, "mobs carrying AttackHits");
+        Assert.AreEqual(20, withBalls, "mobs carrying AttackBalls");
+        Assert.AreEqual(12, withEffects, "mobs carrying AttackEffects");
+        Assert.AreEqual(161, withHits, "mobs carrying AttackHits");
+    }
+
+    // Every regular mob with one type-0 attack (the X3 melee set) carries the
+    // attackAfter, lt/rb range and attack1 hit frames the server AI reads. The
+    // linked mobs (info/link) take them from the linked image; before the
+    // exporter fix they were missing, which silently disabled their attack.
+    [TestMethod]
+    public void ExportedArcaneMeleeAttacks_MatchCsvAttackAfterAndRange()
+    {
+        var csv = ReadCsv("plans/arcane-river-mobs.csv").ToDictionary(r => int.Parse(r["mob_id"]));
+        int batch = 0, all = 0;
+        foreach (var row in csv.Values)
+        {
+            if (row["role"] != "常规" || row["attacks"].Contains(';') || !row["attacks"].Contains("type=0")) continue;
+            int mobId = int.Parse(row["mob_id"]);
+            if (mobId is >= 8641000 and <= 8641006) continue; // the already-open Erda set still gets the same AI
+            var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", $"{mobId}.json")))!;
+            Assert.AreEqual(1, mob.Attacks!.Count, $"mob {mobId} attack slots");
+            var attack = mob.Attacks[0];
+            Assert.AreEqual(0, attack.Type, $"mob {mobId} type");
+            Assert.AreEqual(100, attack.AttackRatio, $"mob {mobId} ratio");
+            int after = int.Parse(Regex.Match(row["attacks"], @"attackAfter=(\d+)").Groups[1].Value);
+            Assert.AreEqual(after, attack.AttackAfter, $"mob {mobId} attackAfter");
+            var lt = Regex.Match(row["attacks"], @"range/lt=(-?\d+),(-?\d+)");
+            var rb = Regex.Match(row["attacks"], @"range/rb=(-?\d+),(-?\d+)");
+            Assert.AreEqual(int.Parse(lt.Groups[1].Value), attack.Range!.LtX, $"mob {mobId} range lt x");
+            Assert.AreEqual(int.Parse(lt.Groups[2].Value), attack.Range.LtY, $"mob {mobId} range lt y");
+            Assert.AreEqual(int.Parse(rb.Groups[1].Value), attack.Range.RbX, $"mob {mobId} range rb x");
+            Assert.AreEqual(int.Parse(rb.Groups[2].Value), attack.Range.RbY, $"mob {mobId} range rb y");
+            var frames = mob.Actions.FirstOrDefault(a => a.Name == "attack1")?.Frames;
+            Assert.IsTrue(frames is { Count: > 0 }, $"mob {mobId} attack1 frames");
+            Assert.IsTrue(frames!.Sum(f => f.Delay) > attack.AttackAfter, $"mob {mobId} attackAfter inside attack1");
+            Assert.IsTrue(mob.AttackHits?.Any(h => h.Name == "attack1") == true, $"mob {mobId} attack1 hit frames");
+            batch++;
+        }
+        Assert.AreEqual(100, batch, "type-0 melee mobs of this batch");
+        foreach (var row in csv.Values)
+        {
+            if (row["role"] != "常规" || row["attacks"].Contains(';') || !row["attacks"].Contains("type=0")) continue;
+            all++;
+        }
+        Assert.AreEqual(106, all, "all regular single-slot type-0 mobs (100 in this batch + 6 already open)");
+
+        var parent = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", "8641007.json")))!;
+        var child = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", "8641008.json")))!;
+        CollectionAssert.AreEqual(new[] { 8641008 }, parent.Revive, "8641007 revive");
+        Assert.AreEqual(8641008, child.MobId);
+        Assert.AreEqual(208, child.Level, "8641008 level");
+        Assert.AreEqual(121453, child.Exp, "8641008 exp");
+        Assert.AreEqual(2, child.Attacks![0].Type, "8641008 attack type (X4)");
+    }
+
+    // T-20261230002331: the 100 batch mobs (the CSV's regular single-slot type-0
+    // mobs less the six Erda already open).
+    private static int[] MeleeBatchIds()
+    {
+        var csv = ReadCsv("plans/arcane-river-mobs.csv");
+        return csv.Where(r => r["role"] == "常规" && !r["attacks"].Contains(';') && r["attacks"].Contains("type=0"))
+            .Select(r => int.Parse(r["mob_id"]))
+            .Where(id => id is < 8641000 or > 8641006)
+            .OrderBy(id => id)
+            .ToArray();
+    }
+
+    // Every one of the 100 batch mobs gets a melee kit from its exported file:
+    // the generic rule really covers the batch, not just the CSV numbers.
+    [TestMethod]
+    public void ExportedArcaneMeleeBatch_AllReadAMeleeKit()
+    {
+        var batch = MeleeBatchIds();
+        Assert.AreEqual(100, batch.Length, "the type-0 batch");
+        foreach (int mobId in batch)
+        {
+            var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", $"{mobId}.json")))!;
+            Assert.IsNotNull(MobMeleeKit.Read(mob), $"mob {mobId} has no melee kit");
+        }
+    }
+
+    // Every frame the 100 batch mobs and the six open Erda reference (actions,
+    // hit, ball, effect) has its picture under assets/.
+    [TestMethod]
+    public void ExportedArcaneMeleeFrames_AllExist()
+    {
+        var ids = MeleeBatchIds().Concat(new[] { 8641000, 8641001, 8641003, 8641004, 8641005, 8641006 }).OrderBy(id => id).ToArray();
+        Assert.AreEqual(106, ids.Length, "the 100 batch mobs plus the six open Erda");
+        foreach (int mobId in ids)
+        {
+            var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", $"{mobId}.json")))!;
+            var lists = new List<MobAction>[] { mob.Actions, mob.AttackHits ?? new(), mob.AttackBalls ?? new(), mob.AttackEffects ?? new() };
+            foreach (var action in lists.SelectMany(l => l))
+            {
+                Assert.IsTrue(action.Frames.Count > 0, $"mob {mobId} {action.Name} has no frames");
+                foreach (var frame in action.Frames)
+                {
+                    Assert.IsFalse(string.IsNullOrEmpty(frame.Image), $"mob {mobId} {action.Name} frame has no image");
+                    Assert.IsTrue(File.Exists(Path.Combine(Root, "assets", frame.Image)), $"mob {mobId} {action.Name} frame missing: {frame.Image}");
+                }
+            }
+        }
     }
 }

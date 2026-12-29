@@ -337,18 +337,20 @@ public static partial class Export
             Boss = Int(info, "boss", 0) != 0
         };
         FillGage(ui, info, data, outDir, saved);
-        if (includeMeta) FillMobMeta(img, info, data, mob, outDir, saved);
+        // A linked mob (info/link) borrows its frames from the linked image, and
+        // its attack metadata (attackAfter, range, hits/effects/balls) lives there too.
+        var frameImg = img;
+        if (info.Nodes["link"]?.GetValueEx<string>("") is { Length: > 0 } linkText
+            && int.TryParse(linkText, out int linkId)
+            && mob.Find($"Mob/{linkId:D7}.img") is { } linkedImg)
+            frameImg = linkedImg;
+        if (includeMeta) FillMobMeta(frameImg, info, data, mob, outDir, saved);
         if (MobStatOverrides.TryGetValue(mobId, out var statOv))
         {
             data.Level = statOv.Level;
             data.Def = statOv.Def;
             data.MDef = statOv.MDef;
         }
-        var frameImg = img;
-        if (info.Nodes["link"]?.GetValueEx<string>("") is { Length: > 0 } linkText
-            && int.TryParse(linkText, out int linkId)
-            && mob.Find($"Mob/{linkId:D7}.img") is { } linkedImg)
-            frameImg = linkedImg;
         bool IsActionMeta(string actName, string childName) =>
             childName is "info" or "zigzag" or "repeat" or "repeatFrameTime" or "repeatFrameIdx" or "speak" or "desc"
             || (childName == "hit" && actName.StartsWith("skill", StringComparison.Ordinal) && PapulatusMobIds.Contains(mobId))

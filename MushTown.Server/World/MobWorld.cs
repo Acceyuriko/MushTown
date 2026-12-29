@@ -92,6 +92,7 @@ public sealed partial class MobWorld
     private const int RespawnMs = 2000; // a normal mob's grave (the Wheel of Destiny effect is always on)
     private const int BossRespawnMs = 300000; // the boss rests 5 min between fights
     private const int DropMs = 60000; // drops fade after 60s unclaimed
+    private const int TranquilErdaMob = 8641007; // dies into one child from its WZ info/revive (8641008)
     public const int PickDx = 90; // pickup reach, x half-box (the client filters Z with these)
     public const int PickDy = 90; // ... and the server judges with them (a miss sends nothing)
 
@@ -240,6 +241,7 @@ public sealed partial class MobWorld
         foreach (var life in data.Life)
         {
             var st = _assets.Mob(life.MobId);
+            if (life.MobId == TranquilErdaMob && st.Revive > 0) _ = _assets.Mob(st.Revive); // its death child's stats load before the tick
             fresh.Add(Plant(_uids.NextMob(), life.MobId, map, life.X, life.Cy, st));
         }
         // Gollux reward map (863010700): spawn the one-hit Corrupted Heart (9601462) on the center altar once per room.
@@ -313,6 +315,7 @@ public sealed partial class MobWorld
         body.Add(m);
         if (m.Pose != null) body.Add(m.Pose);
         body.Add(new LiveMob { Mob = m, Run = MobRuns });
+        if (_assets.Melee(m.MobId) is { } melee) body.Add(new MobMeleeBrain { World = this, Mob = m, Kit = melee });
         _mobs.Add(body);
     }
 
@@ -1576,11 +1579,14 @@ public sealed partial class MobWorld
 
     // One mob plays one of its actions once on every screen (T-20261222220524: the Zakum arms' slam "skill1" and clap "skill3"; the effects come with the action's
     // events). Picture only: what an attack does is judged apart (TickArmAttacks).
-    public void PlayMobAction(int uid, string action)
+    public void PlayMobAction(int uid, string action, sbyte facing = 0)
     {
         LiveByUid(uid)?.Pose?.Play(action); // its box follows what the views will play
-        Events.Raise(new MobActionEvent(uid, action));
+        Events.Raise(new MobActionEvent(uid, action, facing));
     }
+
+    // A normal mob's type-0 blow that landed: the victim's client folds DEF and drains HP.
+    internal void MobHurt(Mob m, int victim, long damage) => _hurts.Add(new Hurt(victim, m.Uid, m.MobId, m.Map, damage));
 
     // The picture of that action on the ground at (x, y), on every screen (T-20261222220533: the Zakum body's box and rocks). Picture only, as above.
     public void PlayAreaWarning(int uid, string action, float x, float y) => Events.Raise(new AreaWarningEvent(uid, action, x, y));
@@ -2613,8 +2619,24 @@ public sealed partial class MobWorld
             return;
         }
         if (m.MobId == GolluxData.RewardHeartDoneMob) return;
+        if (m.MobId == TranquilErdaMob)
+        {
+            // WZ info/revive 8641008: one child where the parent died. It takes no
+            // spawn point and leaves no grave (NoGrave), so the map's spawn count
+            // stays at the CSV count while each parent death makes one child.
+            int childId = _assets.Mob(m.MobId).Revive;
+            if (childId > 0)
+            {
+                var child = Plant(_uids.NextMob(), childId, m.Map, m.X, m.Y, _assets.Mob(childId));
+                child.NoGrave = true;
+                child.FacingRight = m.FacingRight;
+                AddMob(child);
+                FightSpawn(child, child.FacingRight);
+            }
+        }
         int ms = m.Boss ? BossRespawnMs : RespawnMs;
-        _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });
+        if (!m.NoGrave)
+            _graves.Add(new Grave { Map = m.Map, Mob = m.MobId, X = m.HomeX, Y = m.HomeY, MsLeft = ms, Due = GraveReplants });
         DropKill(m, rng, attacker, build);
     }
 
