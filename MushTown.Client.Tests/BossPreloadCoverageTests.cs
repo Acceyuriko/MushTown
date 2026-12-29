@@ -59,6 +59,11 @@ public sealed class BossPreloadCoverageTests
                 Assert.IsTrue(File.Exists(Path.Combine(assets, "mob", $"{id}.json")), $"{m.Key}: missing mob/{id}.json");
             foreach (string key in m.EffectSheets.Concat(m.DebuffEffects).Concat(m.AtomEffects))
             {
+                if (key == PrincessNoData.GoldfishBallArt)
+                {
+                    CollectionAssert.Contains(m.MobIds, PrincessNoData.GoldfishMob);
+                    continue; // attack ball frames live in mob JSON
+                }
                 string path = key.Contains('/') ? Path.Combine(assets, $"{key}.json") : Path.Combine(assets, "effect", $"{key}.json");
                 Assert.IsTrue(File.Exists(path), $"{m.Key}: missing {path}");
             }
@@ -165,5 +170,122 @@ public sealed class BossPreloadCoverageTests
         Assert.IsFalse(TestGame.Get<bool>(game, "_preloadSteppedThisDraw"), "DrawBossLoading must unlock next preload step");
         TestGame.Call(game, "Update", gt);
         Assert.AreEqual(2, preload.Done, "next Update after Draw advances step 2");
+    }
+
+    [TestMethod]
+    public void BattleImages_ColdEntryHotReturnCancellationAndMissingTexture()
+    {
+        UiWindow.List.Clear();
+        using var game = new MushTownGame(new ShotOptions(), false, null, quiet: true);
+        TestGame.EmptyInput(game);
+        game.RunOneFrame();
+        var screen = typeof(MushTownGame).GetNestedType("Screen", BindingFlags.NonPublic)!;
+        TestGame.Set(game, "_screen", Enum.Parse(screen, "Game"));
+        var session = TestGame.Get<CharaSession>(game, "_session");
+        session.Save = new SaveData();
+        session.Save.Slots[0] = new CharaSlot { Name = "Hero", Job = StatTables.FirePoisonMage };
+        session.Slot = 0;
+        TestGame.Call(game, "RefreshStats");
+        TestGame.Call(game, "BuildGameScene");
+        TestGame.Call(game, "EnterMap", PapulatusData.LobbyMap);
+        TestGame.Set(game, "_loadBeat", 0);
+        TestGame.Call(game, "Draw", new Microsoft.Xna.Framework.GameTime()); // warm shared HUD and lobby minimap mark
+        var resources = TestGame.Get<TextureResources>(game, "_resources");
+        var preload = TestGame.Get<BossSpinePreloader>(game, "_bossPreload");
+        var cache = TestGame.Get<Dictionary<string, (UiFramesData Raw, List<MobFrame> Frames)>>(game, "_effectSheetCache");
+        void Enter(int map) => TestGame.Call(game, "EnterMap", map);
+        void Finish() { while (preload.Active) preload.Step(); }
+        void CheckMissingFrame(int map, string path)
+        {
+            Assert.IsTrue(resources.Textures.Remove(path, out var removed));
+            removed.Dispose();
+            int reads = resources.SyncLoads;
+            Enter(map);
+            Assert.IsTrue(preload.Active, path);
+            Finish();
+            Assert.IsTrue(resources.Textures.ContainsKey(path), path);
+            Assert.AreEqual(1, resources.SyncLoads - reads, path);
+        }
+        void Measure(string label, Action action)
+        {
+            int reads = resources.SyncLoads;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            action();
+            Console.WriteLine($"{label}: {sw.Elapsed.TotalMilliseconds:F1} ms, sync reads={resources.SyncLoads - reads}");
+        }
+
+        foreach (var m in new[] { BossPreloadCatalog.ChaosPapulatus, BossPreloadCatalog.PrincessNo })
+        {
+            int map = m.Maps[0];
+            Measure($"{m.Key} enter", () => Enter(map));
+            Assert.IsTrue(preload.Active);
+            var paths = m.BattleImages!(game);
+            Assert.IsTrue(paths.Length > 16);
+            Assert.IsFalse(paths.Any(resources.Textures.ContainsKey));
+            Measure($"{m.Key} preload", () =>
+            {
+                while (preload.Active && preload.Done < preload.Total && preload.LastLabel != $"{m.Key} battle images")
+                    preload.Step();
+                Assert.IsTrue(preload.Active);
+                Assert.IsTrue(paths.Count(resources.Textures.ContainsKey) < paths.Length);
+                Finish();
+            });
+            Assert.IsTrue(paths.All(resources.Textures.ContainsKey));
+            Console.WriteLine($"{m.Key} battle images={paths.Length}");
+            TestGame.Set(game, "_loadBeat", 0);
+            TestGame.Call(game, "SendBossReadyIfDue");
+            Assert.AreEqual(0, TestGame.Get<int>(game, "_bossReadySentMap"));
+            if (map == PapulatusData.BattleMap) TestGame.Call(game, "PosePapulatusP2Shot", "cpap3-laser");
+            int reads = resources.SyncLoads;
+            Measure($"{m.Key} first draw", () => TestGame.Call(game, "Draw", new Microsoft.Xna.Framework.GameTime()));
+            Assert.AreEqual(reads, resources.SyncLoads);
+            TestGame.Call(game, "SendBossReadyIfDue");
+            Assert.AreEqual(map, TestGame.Get<int>(game, "_bossReadySentMap"));
+
+            Enter(PrincessNoData.WaitingMap);
+            reads = resources.SyncLoads;
+            Measure($"{m.Key} return", () => Enter(map));
+            Assert.AreEqual(reads, resources.SyncLoads);
+            Assert.IsFalse(preload.Active);
+            CheckMissingFrame(map, paths[^1]);
+            if (map == PapulatusData.BattleMap)
+            {
+                CheckMissingFrame(map, "effect/atom_60/start/0.png");
+                var body = TestGame.Get<Dictionary<int, MobData>>(game, "_mobData")[PapulatusData.Phase1Mob];
+                CheckMissingFrame(map, body.Actions[0].Frames[0].Image);
+            }
+        }
+
+        foreach (var m in new[] { BossPreloadCatalog.ChaosPapulatus, BossPreloadCatalog.PrincessNo })
+        {
+            var paths = m.BattleImages!(game);
+            foreach (string path in paths.Take(17))
+            {
+                Assert.IsTrue(resources.Textures.Remove(path, out var removed));
+                removed.Dispose();
+            }
+            Enter(m.Maps[0]);
+            while (preload.Active && !resources.Textures.ContainsKey(paths[0])) preload.Step();
+            Assert.IsTrue(preload.Active);
+            Assert.IsFalse(resources.Textures.ContainsKey(paths[16]));
+            Enter(m == BossPreloadCatalog.PrincessNo ? PapulatusData.BattleMap : PrincessNoData.BattleMap);
+            Assert.IsFalse(preload.Active);
+            Assert.IsFalse(resources.Textures.ContainsKey(paths[16]));
+            Enter(m.Maps[0]);
+            Finish();
+            Assert.IsTrue(paths.All(resources.Textures.ContainsKey));
+        }
+
+        Assert.IsTrue(cache.Remove(PrincessNoData.GoldfishBallArt));
+        Enter(PrincessNoData.BattleMap);
+        Assert.IsTrue(preload.Active);
+        Finish();
+        Assert.IsTrue(cache[PrincessNoData.GoldfishBallArt].Frames.All(f => resources.Textures.ContainsKey(f.Image)));
+        CheckMissingFrame(PrincessNoData.BattleMap, cache[PrincessNoData.GoldfishBallArt].Frames[0].Image);
+
+        Enter(CraData.PierreMap);
+        Finish();
+        var hat = TestGame.Get<Dictionary<string, DebuffEffectData>>(game, "_debuffArt")["debuff_cap"];
+        CheckMissingFrame(CraData.PierreMap, hat.Start.Frames[0].Image);
     }
 }

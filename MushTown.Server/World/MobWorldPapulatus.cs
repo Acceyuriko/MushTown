@@ -73,6 +73,7 @@ public sealed partial class MobWorld
     private void TickPapulatus(PapulatusFight f, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves)
     {
         if (f.Cleared || f.Failed) return;
+        if (RequireBossReady && (!_rooms.TryGetValue(f.Map, out var room) || !room.Started)) return;
         if (f.OrbUid != 0 && !f.Phase1Started)
         {
             f.OrbTimerMs -= ms;

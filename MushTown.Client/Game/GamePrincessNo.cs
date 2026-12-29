@@ -18,16 +18,12 @@ public partial class MushTownGame
     private string? _pnoNotice;
     private float _pnoNoticeLeftMs;
 
-    private PrincessNoData.TrigramTable LoadPrincessNoTrigrams()
-    {
-        if (_pnoTrigrams != null) return _pnoTrigrams;
-        var table = LoadJson<PrincessNoData.TrigramTable>(Path.Combine(_assetsDir, "pno", "trigrams.json"));
-        foreach (var t in table.Trigrams)
-            foreach (var seq in t.States.Values)
-                foreach (var f in seq.Frames)
-                    if (f.Image != "") LoadTexture(f.Image);
-        return _pnoTrigrams = table;
-    }
+    private PrincessNoData.TrigramTable LoadPrincessNoTrigrams() =>
+        _pnoTrigrams ??= LoadJson<PrincessNoData.TrigramTable>(Path.Combine(_assetsDir, "pno", "trigrams.json"));
+
+    internal string[] PrincessNoImages() => LoadPrincessNoTrigrams().Trigrams
+        .SelectMany(t => t.States.Values).SelectMany(seq => seq.Frames)
+        .Select(f => f.Image).Where(path => path != "").Distinct().ToArray();
 
     private void ClearPrincessNoTrigramState()
     {

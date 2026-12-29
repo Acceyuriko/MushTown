@@ -11,7 +11,8 @@ internal sealed record BossPreloadManifest(
     int[] MobIds,
     string[] EffectSheets,
     string[] DebuffEffects,
-    string[] AtomEffects
+    string[] AtomEffects,
+    Func<MushTownGame, string[]>? BattleImages = null
 );
 
 // Single registry of every implemented Boss's preload manifest.
@@ -115,7 +116,8 @@ internal static class BossPreloadCatalog
         Key: "pno",
         Maps: new[] { PrincessNoData.BattleMap },
         MobIds: PrincessNoData.MobIds,
-        EffectSheets: PrincessNoData.PatternEffectSheets,
+        EffectSheets: [.. PrincessNoData.PatternEffectSheets, PrincessNoData.GoldfishBallArt],
+        BattleImages: game => game.PrincessNoImages(),
         DebuffEffects: Array.Empty<string>(),
         AtomEffects: Array.Empty<string>()
     );
@@ -135,7 +137,8 @@ internal static class BossPreloadCatalog
         MobIds: PapulatusData.MobIds,
         EffectSheets: Array.Empty<string>(),
         DebuffEffects: Array.Empty<string>(),
-        AtomEffects: new[] { "atom_60", "atom_61" }
+        AtomEffects: new[] { "atom_60", "atom_61" },
+        BattleImages: game => game.PapulatusImages()
     );
 
     internal static readonly BossPreloadManifest[] All =
@@ -162,13 +165,44 @@ public partial class MushTownGame
             if (!_mobData.TryGetValue(id, out var data)) return false;
             if (data.Spine != null && !_mobSpines.ContainsKey(data.Spine.Rig)) return false;
         }
+        return manifest.EffectSheets.All(_effectSheetCache.ContainsKey)
+            && manifest.DebuffEffects.All(_debuffArt.ContainsKey)
+            && manifest.AtomEffects.All(_atomArt.ContainsKey)
+            && BattleImages(manifest).All(_textures.ContainsKey);
+    }
+
+    // Cold loads upload frames when they read each sheet. Cached metadata can outlive
+    // individual textures, so check and restore those frames through the same list.
+    private IEnumerable<string> BattleImages(BossPreloadManifest manifest)
+    {
+        if (manifest.BattleImages is { } images)
+            foreach (string path in images(this)) yield return path;
+
+        foreach (int id in manifest.MobIds)
+        {
+            if (!_mobData.TryGetValue(id, out var mob)) continue;
+            if (mob.Spine == null)
+                foreach (var action in mob.Actions)
+                    foreach (var frame in action.Frames) yield return frame.Image;
+            if (mob.Gage)
+                foreach (string path in BossBar.BossBarTextures(mob)) yield return path;
+            foreach (var warning in mob.AreaWarnings ?? [])
+                foreach (var frame in warning.Frames) yield return frame.Image;
+            foreach (var effect in mob.AttackEffects ?? [])
+                foreach (var frame in effect.Frames) yield return frame.Image;
+        }
         foreach (string key in manifest.EffectSheets)
-            if (!_effectSheetCache.ContainsKey(key)) return false;
+            if (_effectSheetCache.TryGetValue(key, out var sheet))
+                foreach (var frame in sheet.Frames)
+                    if (frame.Image != "") yield return frame.Image;
         foreach (string key in manifest.DebuffEffects)
-            if (!_debuffArt.ContainsKey(key)) return false;
+            if (_debuffArt.TryGetValue(key, out var debuff))
+                foreach (var seq in new[] { debuff.AreaWarning, debuff.Start, debuff.Loop, debuff.End })
+                    foreach (var frame in seq.Frames) yield return frame.Image;
         foreach (string key in manifest.AtomEffects)
-            if (!_atomArt.ContainsKey(key)) return false;
-        return true;
+            if (_atomArt.TryGetValue(key, out var atom))
+                foreach (var seq in new[] { atom.Start, atom.Ing, atom.End })
+                    foreach (var frame in seq.Frames) yield return frame.Image;
     }
 
     // Generic step-by-step preloader for any BossPreloadManifest. Reads only JSONs upfront
@@ -301,11 +335,12 @@ public partial class MushTownGame
             var keys = manifest.AtomEffects;
             steps.Add(($"{manifest.Key} atom effects", () => { foreach (string key in keys) LoadAtomArt(key); }));
         }
-        if (manifest.Key == "pno")
-        {
-            steps.Add(("pno trigrams", () => LoadPrincessNoTrigrams()));
-            steps.Add(("pno goldfish ball", () => LoadEffectSheet(PrincessNoData.GoldfishBallArt)));
-        }
+        foreach (var batch in BattleImages(manifest).Where(path => !_textures.ContainsKey(path)).Distinct().Chunk(16))
+            steps.Add(($"{manifest.Key} battle images", () =>
+            {
+                foreach (string path in batch) LoadTexture(path);
+            }
+            ));
 
         var plan = new BossSpinePreloadPlan(primaryMobId, mainRigPath, effectRigs, flashKeys, armIds, groundImages, fightMobIds);
         _bossPreload.Begin(plan, steps);

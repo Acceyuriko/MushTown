@@ -36,7 +36,15 @@ public class ZakumHostedTests
 
     // Headless UpdateFrame loops never call DrawBossLoading(), which is what clears the per-Draw preload gate in real play.
     private static readonly FieldInfo PreloadSteppedField = typeof(MushTownGame).GetField("_preloadSteppedThisDraw", BindingFlags.NonPublic | BindingFlags.Instance)!;
-    private static void UnlockPreloadDraw(MushTownGame game) => PreloadSteppedField.SetValue(game, false);
+    private static void UnlockPreloadDraw(MushTownGame game)
+    {
+        PreloadSteppedField.SetValue(game, false);
+        // UpdateFrame alone never renders the first battle frame required for BossReady.
+        if (TestGame.Get<MapSession>(game, "_mapSession").Id == Map &&
+            !TestGame.Get<BossSpinePreloader>(game, "_bossPreload").Active &&
+            TestGame.Get<int>(game, "_loadBeat") == 0 && !TestGame.Get<bool>(game, "_mapFrameDrawn"))
+            TestGame.Call(game, "Draw", new GameTime());
+    }
 
     // No save names a boss room (user 2026-12-24): a character saved in one (an older save) enters at its lobby, and a save made in the room names the lobby.
     [TestMethod]

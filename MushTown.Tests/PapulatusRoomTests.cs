@@ -103,6 +103,30 @@ public sealed class PapulatusRoomTests
     }
 
     [TestMethod]
+    public void OrbKilledDuringReadyWait_CranesAndLaserStayStillUntilReady()
+    {
+        using var assets = CreatePapulatusAssets();
+        const int map = PapulatusData.BattleMap;
+        var world = new MobWorld(assets.Dir) { RequireBossReady = true };
+        world.EnterMap(map);
+        world.JoinRoom(map, 1);
+        Assert.IsTrue(world.TryAltarSacrifice(map, 300, 0, "etc", PapulatusData.CrackedPieceItemId, 1));
+        var orb = world.MobsOn(map).Single();
+        world.Strike(map, orb.X, orb.Y, false, new Random(1), HugeBuild(), attacker: 1);
+        var fight = world.PapulatusFightOf(map)!;
+        Assert.IsTrue(fight.Phase1Started);
+        world.ActivatePapulatusLaserPair(fight, 2);
+        int left = fight.LaserTimeLeftMs;
+        world.Tick(100, [(1, map, 0, 179)]);
+        Assert.AreEqual(0, fight.Cranes[0].PhaseMs);
+        Assert.AreEqual(left, fight.LaserTimeLeftMs);
+        world.MarkBossReady(map, 1);
+        world.Tick(100, [(1, map, 0, 179)]);
+        Assert.AreEqual(100, fight.Cranes[0].PhaseMs);
+        Assert.IsTrue(fight.LaserTimeLeftMs < left);
+    }
+
+    [TestMethod]
     public void Phase1ToPhase2_AndPhase2KillSets5MinCountdownAndEnded()
     {
         using var assets = CreatePapulatusAssets();

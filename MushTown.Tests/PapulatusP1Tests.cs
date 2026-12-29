@@ -221,4 +221,34 @@ public sealed class PapulatusP1Tests
         Assert.IsTrue(fight.SleepRouletteActive);
         Assert.IsTrue(fight.PauseLaserAndAlarm);
     }
+
+    [TestMethod]
+    [DataRow(false)]
+    [DataRow(true)]
+    public void Ready_GatesOrbAndCranes_UntilPartyOrTimeout(bool timeout)
+    {
+        using var assets = CreatePapulatusAssets();
+        const int map = PapulatusData.BattleMap;
+        var world = new MobWorld(assets.Dir) { RequireBossReady = true };
+        world.EnterMap(map);
+        var room = world.JoinRoom(map, 1)!;
+        var players = new List<(int, int, float, float)> { (1, map, 0, 179), (2, map, 100, 179) };
+        world.MarkBossReady(map, 1);
+        Assert.IsTrue(world.TryAltarSacrifice(map, 300, 0, "etc", PapulatusData.CrackedPieceItemId, 1));
+        var fight = world.PapulatusFightOf(map)!;
+        world.Tick(PapulatusData.OrbRemoveAfterMs, players);
+        Assert.IsFalse(room.Started);
+        Assert.AreEqual(PapulatusData.OrbRemoveAfterMs, fight.OrbTimerMs);
+        Assert.IsFalse(fight.Phase1Started);
+        if (timeout) world.Tick(BossRoomState.ReadyTimeoutMs - PapulatusData.OrbRemoveAfterMs - 1, players);
+        else world.MarkBossReady(map, 2);
+        Assert.IsFalse(room.Started);
+        world.Tick(1, players);
+        Assert.IsTrue(room.Started);
+        Assert.AreEqual(PapulatusData.OrbRemoveAfterMs - 1, fight.OrbTimerMs);
+        world.Tick(fight.OrbTimerMs, players);
+        Assert.IsTrue(fight.Phase1Started);
+        world.Tick(100, players);
+        Assert.AreEqual(100, fight.Cranes[0].PhaseMs);
+    }
 }

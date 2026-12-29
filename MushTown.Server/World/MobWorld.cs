@@ -404,6 +404,7 @@ public sealed partial class MobWorld
             (!Players.IsDead(p.id) && room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) > 0)).ToList();
         foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out; the fight clock is 0 on that tick and runs from the next
         {
+            if (RequireBossReady && (!_rooms.TryGetValue(fight.Map, out var room) || !room.Started)) continue;
             if (fight.TickPending(ms)) BossArrives(fight, spawns);
             else if (fight.PendingMs <= 0) fight.TickClock(ms);
         }

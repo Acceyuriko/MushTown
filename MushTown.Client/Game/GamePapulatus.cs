@@ -9,8 +9,8 @@ namespace MushTown.Client;
 public partial class MushTownGame
 {
     private PapulatusRoomEvent? _cpapRoom;
-    private bool _cpapArtLoaded;
-    private Texture2D? _cpapCraneMiddle;
+    private const string CraneMiddle = "papulatus/crane_middle/0.png";
+    private string[]? _cpapImages;
     private UiFramesData? _cpapTweezerIdleBack;
     private UiFramesData? _cpapTweezerHoldFront;
     private UiFramesData? _cpapTweezerHoldBack;
@@ -85,89 +85,47 @@ public partial class MushTownGame
         }
     }
 
-    private void EnsurePapulatusArt()
+    internal string[] PapulatusImages()
     {
-        if (_cpapArtLoaded) return;
-        _cpapArtLoaded = true;
-        string midRel = "papulatus/crane_middle/0.png";
-        if (File.Exists(Path.Combine(_assetsDir, midRel)))
+        if (_cpapImages != null) return _cpapImages;
+        var paths = new List<string> { CraneMiddle };
+        UiFramesData Sequence(string key)
         {
-            LoadTexture(midRel);
-            _cpapCraneMiddle = _textures[midRel];
+            var seq = LoadJson<UiFramesData>(Path.Combine(_assetsDir, "papulatus", $"{key}.json"));
+            paths.AddRange(seq.Frames.Select(f => f.Image));
+            return seq;
         }
-        _cpapTweezerIdleBack = TryLoadPapulatusSeq("crane_tweezer_idle_back.json");
-        _cpapTweezerHoldFront = TryLoadPapulatusSeq("crane_tweezer_hold_front.json");
-        _cpapTweezerHoldBack = TryLoadPapulatusSeq("crane_tweezer_hold_back.json");
+
+        _cpapTweezerIdleBack = Sequence("crane_tweezer_idle_back");
+        _cpapTweezerHoldFront = Sequence("crane_tweezer_hold_front");
+        _cpapTweezerHoldBack = Sequence("crane_tweezer_hold_back");
         for (int t = 0; t < 4; t++)
         {
-            if (TryLoadPapulatusSeq($"laser_type_{t}_repeat.json") is { } rep) _cpapLaserRepeat[t] = rep;
-            if (TryLoadPapulatusSeq($"laser_type_{t}_blocked.json") is { } blk) _cpapLaserBlocked[t] = blk;
+            _cpapLaserRepeat[t] = Sequence($"laser_type_{t}_repeat");
+            _cpapLaserBlocked[t] = Sequence($"laser_type_{t}_blocked");
         }
-        string expMeta = Path.Combine(_assetsDir, "papulatus", "skill_176_41_screen.json");
-        if (File.Exists(expMeta))
-        {
-            var counts = LoadJson<Dictionary<string, int>>(expMeta);
-            int n = counts.GetValueOrDefault("screen");
-            for (int i = 0; i < n; i++)
-            {
-                string rel = $"papulatus/skill_176_41_screen/screen/{i}.png";
-                if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
-                LoadTexture(rel);
-                _cpapExplosionFrames.Add(rel);
-            }
-        }
-        string curseMeta = Path.Combine(_assetsDir, "papulatus", "skill_241_3.json");
-        if (File.Exists(curseMeta))
-        {
-            var counts = LoadJson<Dictionary<string, int>>(curseMeta);
-            for (int i = 0; i < counts.GetValueOrDefault("affected"); i++)
-            {
-                string rel = $"papulatus/skill_241_3/affected/{i}.png";
-                if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
-                LoadTexture(rel);
-                _cpapCurseIcons.Add(rel);
-            }
-            for (int i = 0; i < counts.GetValueOrDefault("num"); i++)
-            {
-                string rel = $"papulatus/skill_241_3/num/{i}.png";
-                if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
-                LoadTexture(rel);
-                _cpapCurseDigits.Add(rel);
-            }
-        }
-        LoadPapulatusFolderSeq("skill_241_11", "loop", _cpapBombLoopFrames);
-        LoadPapulatusFolderSeq("skill_241_4", "back", _cpapTpBackFrames);
-        LoadPapulatusFolderSeq("skill_241_4", "front", _cpapTpFrontFrames);
-        LoadPapulatusFolderSeq("skill_241_4", "special", _cpapTpSpecialFrames);
-    }
 
-    private void LoadPapulatusFolderSeq(string skillFolder, string sub, List<string> target)
-    {
-        string meta = Path.Combine(_assetsDir, "papulatus", $"{skillFolder}.json");
-        if (!File.Exists(meta)) return;
-        var counts = LoadJson<Dictionary<string, int>>(meta);
-        for (int i = 0; i < counts.GetValueOrDefault(sub); i++)
+        void Folder(string key, params (string sub, List<string> frames)[] groups)
         {
-            string rel = $"papulatus/{skillFolder}/{sub}/{i}.png";
-            if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
-            LoadTexture(rel);
-            target.Add(rel);
+            var counts = LoadJson<Dictionary<string, int>>(Path.Combine(_assetsDir, "papulatus", $"{key}.json"));
+            foreach (var (sub, frames) in groups)
+            {
+                for (int i = 0; i < counts[sub]; i++)
+                    frames.Add($"papulatus/{key}/{sub}/{i}.png");
+                paths.AddRange(frames);
+            }
         }
-    }
 
-    private UiFramesData? TryLoadPapulatusSeq(string fileName)
-    {
-        string path = Path.Combine(_assetsDir, "papulatus", fileName);
-        if (!File.Exists(path)) return null;
-        var seq = LoadJson<UiFramesData>(path);
-        foreach (var f in seq.Frames) LoadTexture(f.Image);
-        return seq.Frames.Count > 0 ? seq : null;
+        Folder("skill_176_41_screen", ("screen", _cpapExplosionFrames));
+        Folder("skill_241_3", ("affected", _cpapCurseIcons), ("num", _cpapCurseDigits));
+        Folder("skill_241_11", ("loop", _cpapBombLoopFrames));
+        Folder("skill_241_4", ("back", _cpapTpBackFrames), ("front", _cpapTpFrontFrames), ("special", _cpapTpSpecialFrames));
+        return _cpapImages = paths.Distinct().ToArray();
     }
 
     private void DrawPapulatusMechanisms()
     {
         if (_mapSession.Id != PapulatusData.BattleMap || _cpapRoom is not { } room) return;
-        EnsurePapulatusArt();
         int ms = (int)TimeMs;
 
         // 1. Six ceiling cranes (repeating middle rod + idle/hold tweezer layers)
@@ -179,15 +137,16 @@ public partial class MushTownGame
             int baseX = spec.X + PapulatusData.CraneTweezerBaseX;
             int headY = spec.Y + offY + PapulatusData.CraneTweezerBaseY;
 
-            if (_cpapCraneMiddle != null && offY > 0)
+            if (offY > 0)
             {
-                int rodH = Math.Max(1, _cpapCraneMiddle.Height);
-                int rodX = baseX - _cpapCraneMiddle.Width / 2 - _camera.X;
+                var middle = _textures[CraneMiddle];
+                int rodH = Math.Max(1, middle.Height);
+                int rodX = baseX - middle.Width / 2 - _camera.X;
                 for (int ry = spec.Y; ry < headY; ry += rodH)
                 {
                     int drawH = Math.Min(rodH, headY - ry);
-                    _spriteBatch.Draw(_cpapCraneMiddle, new Rectangle(rodX, ry - _camera.Y + ShakeY, _cpapCraneMiddle.Width, drawH),
-                        new Rectangle(0, 0, _cpapCraneMiddle.Width, drawH), Color.White);
+                    _spriteBatch.Draw(middle, new Rectangle(rodX, ry - _camera.Y + ShakeY, middle.Width, drawH),
+                        new Rectangle(0, 0, middle.Width, drawH), Color.White);
                 }
             }
             if (holding)

@@ -1472,6 +1472,7 @@ public sealed class ZakumBossFightTests
         Assert.IsFalse(c.TryTakeMob(out _), "no boss in the other room");
         Assert.IsFalse(c.TryTake(out _), "and nobody of the first one");
 
+        c.SendBossReady(Battle);
         Assert.IsTrue(c.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true), "the other room takes its own Eye");
         Assert.AreEqual(Body, WaitSpawn(c).Mob);
         while (a.TryTakeDrop(out _)) { }
@@ -1654,6 +1655,7 @@ public sealed class ZakumBossFightTests
         a.Connect("127.0.0.1", server.Port);
         a.SendState(Battle, 10, 86, Net.ActStand, 0, false);
         WaitState(a, e => e.Deaths == 5);
+        a.SendBossReady(Battle);
         Assert.IsTrue(a.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         Assert.AreEqual(Body, WaitSpawn(a).Mob);
 
@@ -1699,6 +1701,7 @@ public sealed class ZakumBossFightTests
         Gather(host, before, during);
         host.SendState(Battle, 10, 86, Net.ActStand, 0, false);
         BossCallEvent first = WaitCall(before), second = WaitCall(during);
+        host.SendBossReady(Battle);
         Assert.IsTrue(host.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         Assert.AreEqual(Body, WaitSpawn(host).Mob);
 
@@ -2724,6 +2727,7 @@ public sealed class ZakumBossFightTests
         Gather(host, late);
         host.SendState(Battle, 10, 86, Net.ActStand, 0, false);
         var call = WaitCall(late);
+        host.SendBossReady(Battle);
         Assert.IsTrue(host.SendDropItem(ItemData.EyeOfFire, 1, "etc", sacrifice: true));
         Assert.AreEqual(Body, WaitSpawn(host).Mob);
 
@@ -3194,5 +3198,29 @@ public sealed class ZakumBossFightTests
         }
         Assert.Fail("timed out waiting for a boss state");
         throw new InvalidOperationException("unreachable");
+    }
+
+    [TestMethod]
+    public void Ready_ZakumSummonAndClockWaitForWholeParty()
+    {
+        using var assets = ZakumAssets();
+        var world = new MobWorld(assets.Dir) { RequireBossReady = true };
+        world.EnterMap(Battle);
+        world.JoinRoom(Battle, 1);
+        world.MarkBossReady(Battle, 1);
+        var players = new List<(int, int, float, float)> { (1, Battle, 10, 86), (2, Battle, 20, 86) };
+        Assert.IsTrue(world.TryAltarSacrifice(Battle, 10, 86, "etc", ItemData.EyeOfFire, 1));
+        world.SummonBossBody(Battle);
+        var fight = world.FightOf(Battle)!;
+        world.Tick(2000, players);
+        Assert.AreEqual(1000, fight.PendingMs);
+        Assert.AreEqual(0, fight.BodyUid);
+        Assert.AreEqual(0L, fight.NowMs);
+        world.MarkBossReady(Battle, 2);
+        world.Tick(1000, players);
+        Assert.AreNotEqual(0, fight.BodyUid);
+        Assert.AreEqual(0L, fight.NowMs);
+        world.Tick(50, players);
+        Assert.AreEqual(50L, fight.NowMs);
     }
 }

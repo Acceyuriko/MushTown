@@ -15,6 +15,8 @@ public partial class MushTownGame
     private void SetupShotMobs()
     {
         (_shakeOn, _ownFxPct, _otherFxPct) = (!_shot.NoShake, _shot.OwnFx, _shot.OtherFx); // a shot takes these from the command line, not from the saved settings
+        // Direct --map shots skip EnterMap and read textures lazily, but still need frame metadata.
+        BossPreloadCatalog.ForMap(_mapSession.Id)?.BattleImages?.Invoke(this);
         StartLocalWorld();
         if (_mapSession.Local!.JoinRoom(_mapSession.Id, 0) is { } room) // a boss battle map: its timer and death count boxes show (--aiticks runs the time down)
         {
