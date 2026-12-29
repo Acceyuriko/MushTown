@@ -443,7 +443,7 @@ public sealed partial class MobWorld
         foreach (var cpb in _cpbFights.Values.ToList())
             TickPinkBean(cpb, ms, players, moves, strikes);
         foreach (var cpap in _cpapFights.Values.ToList())
-            TickPapulatus(cpap, ms, players);
+            TickPapulatus(cpap, ms, players, moves);
         TickHazards(ms, players);
         TickFixDec(ms, players);
         _inTick = false;
@@ -2588,6 +2588,16 @@ public sealed partial class MobWorld
             if (cpapBury.IsPhase2Uid(m.Uid))
             {
                 OnPapulatusPhase2Died(cpapBury, m);
+                return;
+            }
+            if (cpapBury.IsCrackUid(m.Uid))
+            {
+                cpapBury.Cracks.RemoveAll(c => c.Uid == m.Uid);
+                return;
+            }
+            if (cpapBury.IsCurseMobUid(m.Uid))
+            {
+                OnPapulatusCurseMobDied(cpapBury, m, attacker);
                 return;
             }
         }

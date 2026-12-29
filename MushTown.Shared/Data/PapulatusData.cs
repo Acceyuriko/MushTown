@@ -120,6 +120,80 @@ public static class PapulatusData
     public const int ClockworkHitHalfW = 36;
     public const int ClockworkHitHeight = 48;
 
+    // --- CPAP-3 P1 Robot (8500021) Attacks, Cracks (8500014), & Dual-Timer Curse (241/1,2) ---
+    public const int TimeDoubleItemId = 2437606; // ×2 (runOnPickup from 8500007)
+    public const int TimeHalfItemId = 2437607;   // ÷2 (runOnPickup from 8500008)
+    public static bool IsInstantTimeItem(int itemId) => itemId is TimeDoubleItemId or TimeHalfItemId;
+
+    // A1 Blue Clocks (attack1: 7 columns, pick 4, 70% MaxHP, clearAreaWarningOnBind=1)
+    public const int P1A1ColumnStart = -3;
+    public const int P1A1AreaCount = 7;
+    public const int P1A1AttackCount = 4;
+    public const int P1A1ColWidth = 200;
+    public const int P1A1ColHalfW = 100;
+    public const int P1A1TopOffset = -500;
+    public const int P1A1BottomOffset = 1;
+    public const int P1A1AfterMs = 1_560;
+    public const int P1A1DamagePct = 70;
+    public const int P1A1CooldownMs = 8_000; // [未核实]
+
+    // A2 Smash (attack2: melee range + horizontal knockback)
+    public const int P1A2AfterMs = 900;
+    public const int P1A2DamagePct = 35;     // [未核实] ticket range 30-40%
+    public const int P1A2CooldownMs = 7_000; // [未核实]
+    public const int P1A2LtX = -360;
+    public const int P1A2RbX = 205;
+    public const int P1A2LtY = -132;
+    public const int P1A2RbY = 7;
+
+    // S5 Crack in Time (201/236: 3 x 8500014 at fixed ground positions, removeAfter=10s, bindRemoveMob=8500014, 100% MaxHP)
+    public const int P1S5CooldownMs = 60_000;
+    public const int P1S5LifetimeMs = 10_000;
+    public const int P1S5DamagePct = 100;
+    public const int P1S5TouchCooldownMs = 1_000;
+    public const int P1S5HalfW = 120;
+    public const int P1S5TopOffset = -115;
+    public const int P1S5BottomOffset = 10;
+    public static readonly (int X, int Y)[] CrackSpawnPoints = { (-562, 179), (-9, 179), (662, 179) };
+
+    // S1 Dual-Timer Curse (local WZ labels: 241/2 = 40-85% Seal 30s/60s CD; 241/1 = <=39% Stun 60s/75s CD)
+    // [未核实] Local WZ 241/1,2 labels are opposite to Wiki text; following local WZ per plan.
+    public const byte CurseNone = 0;
+    public const byte CurseSeal = 1;
+    public const byte CurseStun = 2;
+    public const int CurseSealHpMinPct = 40;
+    public const int CurseSealHpMaxPct = 85;
+    public const int CurseSealBossMs = 30_000;
+    public const int CurseSealCooldownMs = 60_000;
+    public const int CurseSealDurationMs = 5_000; // [未核实]
+    public const int CurseStunHpMaxPct = 39;
+    public const int CurseStunBossMs = 60_000;
+    public const int CurseStunCooldownMs = 75_000;
+    public const int CurseStunDurationMs = 4_000; // [未核实]
+    public const int CurseMaxPlayerMs = 120_000;
+    public const int CurseMinPlayerMs = 1_000;
+    public static readonly (int MobId, int X, int Y)[] CurseTimerMobSpawns =
+    {
+        (CurseTimerMobA, -446, -33),
+        (CurseTimerMobA, -556, 93),
+        (CurseTimerMobA, 662, 157),
+        (CurseTimerMobA, -377, 160),
+        (CurseTimerMobA, 325, -41),
+        (CurseTimerMobB, 721, 95),
+        (CurseTimerMobB, 995, 18),
+    };
+
+    public const float P1WalkSpeedPxPerSec = 95f; // [未核实]
+    public const int P1ActionCooldownMs = 2_200; // [未核实]
+    public static int P1AnimLockMs(string action) => action switch
+    {
+        "attack1" => 3_000,
+        "attack2" => 2_220,
+        "skill1" => 1_500,
+        "skill5" => 1_500,
+        _ => 0,
+    };
+
     public const float PlayerBodyCenterOffsetY = -30f;
     public const float PlayerBlockHalfW = 24f;
     public const float PlayerBlockHalfH = 30f;

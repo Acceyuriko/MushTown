@@ -3,7 +3,7 @@ using MushTown.Shared;
 namespace MushTown.Server;
 
 // Chaos Papulatus (220080300) room fight state:
-// CPAP-1 reactor/phase chain + CPAP-2 independent room mechanisms (6 cranes, 4 blocking laser pairs, alarm/clockwork rain).
+// CPAP-1 reactor/phase chain, CPAP-2 room mechanisms, CPAP-3 P1 attacks/cracks/dual-timer curse.
 public sealed class PapulatusFight
 {
     public enum CranePhase { IdleUp, MoveDown, IdleDown, MoveUp }
@@ -15,6 +15,25 @@ public sealed class PapulatusFight
         public float OffsetY;
         public int HolderPlayerId = -1;
         public int HoldLeftMs;
+    }
+
+    public sealed class PendingP1Attack
+    {
+        public int SourceUid;
+        public string Action = "";
+        public int DelayMs;
+        public int[] ColumnXs = Array.Empty<int>();
+        public float OriginX;
+        public float OriginY;
+        public bool FacingRight;
+    }
+
+    public sealed class CrackInstance
+    {
+        public int Uid;
+        public float X;
+        public float Y;
+        public int LifeLeftMs;
     }
 
     public int Map { get; }
@@ -29,6 +48,14 @@ public sealed class PapulatusFight
 
     // CPAP-4 sleep/heal wheel sets this true to pause lasers & alarm while cranes continue running.
     public bool PauseLaserAndAlarm { get; set; }
+    public bool SleepRouletteActive { get; internal set; }
+
+    // Reserved hook for CPAP-4 sleep/heal roulette.
+    public void EnterSleepRoulette()
+    {
+        SleepRouletteActive = true;
+        PauseLaserAndAlarm = true;
+    }
 
     // Six ceiling cranes (indices match PapulatusData.Cranes)
     public CraneState[] Cranes { get; } = Enumerable.Range(0, PapulatusData.Cranes.Length).Select(_ => new CraneState()).ToArray();
@@ -55,6 +82,22 @@ public sealed class PapulatusFight
     public int ClockworkSpawnCdMs { get; internal set; } = PapulatusData.ClockworkSpawnIntervalMs;
     public int ClockworkIndex { get; internal set; }
     public HashSet<int> ClockworkHazardUids { get; } = new();
+
+    // CPAP-3 P1 Robot (8500021) AI, A1/A2 pending attacks, S5 cracks (8500014), & S1 dual-timer curse
+    public int P1AnimLockMs { get; internal set; }
+    public int P1ActionCdMs { get; internal set; } = PapulatusData.P1ActionCooldownMs;
+    public int P1A1CdMs { get; internal set; } = 3_000;
+    public int P1A2CdMs { get; internal set; } = 5_000;
+    public int P1S5CdMs { get; internal set; } = 12_000;
+    public int P1S1CdMs { get; internal set; } = 15_000;
+    public List<PendingP1Attack> PendingP1Attacks { get; } = new();
+    public List<CrackInstance> Cracks { get; } = new();
+    public Dictionary<int, int> CrackHitCds { get; } = new();
+    public List<int> CurseMobUids { get; } = new();
+    public int BossCurseMs { get; internal set; }
+    public byte CurseKind { get; internal set; }
+    public Dictionary<int, int> CursePlayerMs { get; } = new();
+
     public Random Rng { get; set; } = new();
     internal int BroadcastCdMs;
 
@@ -71,7 +114,9 @@ public sealed class PapulatusFight
     public bool IsOrbUid(int uid) => OrbUid != 0 && uid == OrbUid;
     public bool IsPhase1Uid(int uid) => Phase1Uid != 0 && uid == Phase1Uid;
     public bool IsPhase2Uid(int uid) => Phase2Uid != 0 && uid == Phase2Uid;
-    public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid);
+    public bool IsCrackUid(int uid) => Cracks.Any(c => c.Uid == uid);
+    public bool IsCurseMobUid(int uid) => CurseMobUids.Contains(uid);
+    public bool IsOwnedMobUid(int uid) => IsOrbUid(uid) || IsPhase1Uid(uid) || IsPhase2Uid(uid) || IsCrackUid(uid) || IsCurseMobUid(uid);
 
     public bool IsPlayerGrabbed(int playerId) => Cranes.Any(c => c.HolderPlayerId == playerId);
 
@@ -87,7 +132,11 @@ public sealed class PapulatusFight
         LaserBlock0,
         LaserBlock1,
         AlarmLeftMs,
-        LaserExplosionMs);
+        LaserExplosionMs,
+        BossCurseMs,
+        CurseKind,
+        CursePlayerMs.Count > 0 ? CursePlayerMs.Keys.ToArray() : Array.Empty<int>(),
+        CursePlayerMs.Count > 0 ? CursePlayerMs.Values.ToArray() : Array.Empty<int>());
 
     public void Clear() => Cleared = true;
     public void Fail() => Failed = true;

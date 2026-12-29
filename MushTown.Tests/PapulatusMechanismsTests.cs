@@ -30,6 +30,9 @@ public sealed class PapulatusMechanismsTests
         assets.AddMob(PapulatusData.OrbMob, PapulatusData.OrbMaxHp, def: 0);
         assets.AddMob(PapulatusData.Phase1Mob, PapulatusData.Phase1MaxHp, def: PapulatusData.BossDef);
         assets.AddMob(PapulatusData.Phase2Mob, PapulatusData.Phase2MaxHp, def: PapulatusData.BossDef);
+        assets.AddMob(PapulatusData.CrackInTimeMob, 1_000_000_000L, def: 0);
+        assets.AddMob(PapulatusData.CurseTimerMobA, 1_079_850L, def: 0);
+        assets.AddMob(PapulatusData.CurseTimerMobB, 8_098_875L, def: 0);
         return assets;
     }
 

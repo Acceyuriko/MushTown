@@ -17,6 +17,7 @@ public sealed partial class GameServer
             var world = WorldOf(id);
             var d = world.Pickup(uid, p.map, p.x, p.y);
             if (d == null) return;
+            world.ApplyPapulatusTimeItem(id, d.Map, d.Id);
             BroadcastDropTake(world, d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
         }
     }
@@ -31,6 +32,7 @@ public sealed partial class GameServer
             var world = WorldOf(id);
             var d = world.PickupPet(uid, p.map, petX, petY, id);
             if (d == null) return;
+            world.ApplyPapulatusTimeItem(id, d.Map, d.Id);
             BroadcastDropTake(world, d.Uid, d.Map, id, d.Kind, d.Id, d.Count, d.Amount);
         }
     }

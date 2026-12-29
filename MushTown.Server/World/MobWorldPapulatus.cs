@@ -70,7 +70,7 @@ public sealed partial class MobWorld
         Events.Raise(f.ToRoomEvent());
     }
 
-    private void TickPapulatus(PapulatusFight f, int ms, List<(int id, int map, float x, float y)> players)
+    private void TickPapulatus(PapulatusFight f, int ms, List<(int id, int map, float x, float y)> players, List<Move> moves)
     {
         if (f.Cleared || f.Failed) return;
         if (f.OrbUid != 0 && !f.Phase1Started)
@@ -112,6 +112,14 @@ public sealed partial class MobWorld
             dirty |= TickPapulatusLasers(f, ms, here);
             dirty |= TickPapulatusAlarm(f, ms, here);
         }
+
+        // Prune expired/removed clockwork hazard UIDs so the set stays bounded.
+        if (f.ClockworkHazardUids.Count > 0)
+            f.ClockworkHazardUids.RemoveWhere(uid => !_hazards.Any(h => h.Uid == uid));
+
+        // CPAP-3 P1 Robot AI, pending A1/A2 attacks, S5 cracks (8500014), & S1 dual-timer curse
+        if (f.Phase1Uid != 0 && LiveByUid(f.Phase1Uid) is { } p1)
+            dirty |= TickPapulatusP1(f, p1, ms, here, moves);
 
         f.BroadcastCdMs -= ms;
         if (dirty || f.BroadcastCdMs <= 0)
@@ -327,6 +335,324 @@ public sealed partial class MobWorld
         f.ClockworkHazardUids.Clear();
     }
 
+    private bool TickPapulatusP1(PapulatusFight f, Mob boss, int ms, List<(int id, float x, float y)> here, List<Move> moves)
+    {
+        bool dirty = false;
+
+        // Bind check at top: cancel A1 blue clocks (clearAreaWarningOnBind=1), A2 pending smash, and remove 8500014 cracks (bindRemoveMob).
+        if (boss.Statuses.Has(MobStatusKind.Bind))
+        {
+            if (f.PendingP1Attacks.Count > 0 || f.Cracks.Count > 0 || f.P1AnimLockMs > 0)
+            {
+                ClearPapulatusP1WarningsAndCracks(f);
+                f.P1AnimLockMs = 0;
+                dirty = true;
+            }
+            return dirty;
+        }
+
+        dirty |= TickPapulatusCurse(f, ms, here);
+        dirty |= TickPapulatusCracks(f, ms, here);
+
+        for (int i = f.PendingP1Attacks.Count - 1; i >= 0; i--)
+        {
+            var p = f.PendingP1Attacks[i];
+            p.DelayMs -= ms;
+            if (p.DelayMs > 0) continue;
+            f.PendingP1Attacks.RemoveAt(i);
+            ResolvePapulatusP1Pending(f, p, here);
+            dirty = true;
+        }
+
+        if (f.SleepRouletteActive) return dirty;
+
+        f.P1A1CdMs = Math.Max(0, f.P1A1CdMs - ms);
+        f.P1A2CdMs = Math.Max(0, f.P1A2CdMs - ms);
+        f.P1S5CdMs = Math.Max(0, f.P1S5CdMs - ms);
+        f.P1S1CdMs = Math.Max(0, f.P1S1CdMs - ms);
+        f.P1ActionCdMs = Math.Max(0, f.P1ActionCdMs - ms);
+
+        if (f.P1AnimLockMs > 0)
+        {
+            f.P1AnimLockMs = Math.Max(0, f.P1AnimLockMs - ms);
+            return dirty;
+        }
+
+        if (here.Count == 0) return dirty;
+        var nearest = here.OrderBy(p => Math.Abs(p.x - boss.X)).First();
+
+        if (f.P1ActionCdMs <= 0)
+        {
+            int hpPct = (int)(boss.Hp * 100L / Math.Max(1L, boss.MaxHp));
+            byte curseKind = hpPct <= PapulatusData.CurseStunHpMaxPct ? PapulatusData.CurseStun
+                : hpPct >= PapulatusData.CurseSealHpMinPct && hpPct <= PapulatusData.CurseSealHpMaxPct ? PapulatusData.CurseSeal
+                : PapulatusData.CurseNone;
+            if (curseKind != PapulatusData.CurseNone && f.P1S1CdMs <= 0 && f.CursePlayerMs.Count == 0)
+            {
+                boss.FacingRight = nearest.x >= boss.X;
+                CastPapulatusCurse(f, boss, here, curseKind);
+                return true;
+            }
+            if (f.P1S5CdMs <= 0 && f.Cracks.Count == 0)
+            {
+                boss.FacingRight = nearest.x >= boss.X;
+                CastPapulatusCracks(f, boss);
+                return true;
+            }
+            if (f.P1A1CdMs <= 0)
+            {
+                boss.FacingRight = nearest.x >= boss.X;
+                CastPapulatusBlueClocks(f, boss);
+                return true;
+            }
+            if (f.P1A2CdMs <= 0 && Math.Abs(nearest.x - boss.X) <= 360f)
+            {
+                boss.FacingRight = nearest.x >= boss.X;
+                CastPapulatusSmash(f, boss);
+                return true;
+            }
+        }
+
+        // Ground chase toward nearest alive player (only when unlocked).
+        float dx = nearest.x - boss.X;
+        if (Math.Abs(dx) > 40f)
+        {
+            float step = PapulatusData.P1WalkSpeedPxPerSec * (ms / 1000f);
+            boss.FacingRight = dx > 0;
+            boss.X = Math.Clamp(boss.X + Math.Sign(dx) * Math.Min(step, Math.Abs(dx)), -900f, 1000f);
+            boss.Y = PapulatusData.GroundY;
+            moves.Add(new Move(boss.Uid, f.Map, boss.X, boss.Y, boss.FacingRight));
+        }
+        return dirty;
+    }
+
+    public void CastPapulatusBlueClocks(PapulatusFight f, Mob boss)
+    {
+        var xs = PinkBeanData.PickColumnXs((int)boss.X, PapulatusData.P1A1ColumnStart, PapulatusData.P1A1AreaCount, PapulatusData.P1A1AttackCount, PapulatusData.P1A1ColWidth, f.Rng);
+        f.P1A1CdMs = PapulatusData.P1A1CooldownMs;
+        f.P1ActionCdMs = PapulatusData.P1ActionCooldownMs;
+        f.P1AnimLockMs = PapulatusData.P1AnimLockMs("attack1");
+        Events.Raise(new MobActionEvent(boss.Uid, "attack1", (sbyte)(boss.FacingRight ? 1 : -1)));
+        foreach (int cx in xs)
+            Events.Raise(new AreaWarningEvent(boss.Uid, "attack1", cx, PapulatusData.GroundY));
+        f.PendingP1Attacks.Add(new PapulatusFight.PendingP1Attack
+        {
+            SourceUid = boss.Uid,
+            Action = "attack1",
+            DelayMs = PapulatusData.P1A1AfterMs,
+            ColumnXs = xs,
+            OriginX = boss.X,
+            OriginY = boss.Y,
+            FacingRight = boss.FacingRight,
+        });
+    }
+
+    public void CastPapulatusSmash(PapulatusFight f, Mob boss)
+    {
+        f.P1A2CdMs = PapulatusData.P1A2CooldownMs;
+        f.P1ActionCdMs = PapulatusData.P1ActionCooldownMs;
+        f.P1AnimLockMs = PapulatusData.P1AnimLockMs("attack2");
+        Events.Raise(new MobActionEvent(boss.Uid, "attack2", (sbyte)(boss.FacingRight ? 1 : -1)));
+        f.PendingP1Attacks.Add(new PapulatusFight.PendingP1Attack
+        {
+            SourceUid = boss.Uid,
+            Action = "attack2",
+            DelayMs = PapulatusData.P1A2AfterMs,
+            OriginX = boss.X,
+            OriginY = boss.Y,
+            FacingRight = boss.FacingRight,
+        });
+    }
+
+    public void CastPapulatusCracks(PapulatusFight f, Mob boss)
+    {
+        f.P1S5CdMs = PapulatusData.P1S5CooldownMs;
+        f.P1ActionCdMs = PapulatusData.P1ActionCooldownMs;
+        f.P1AnimLockMs = PapulatusData.P1AnimLockMs("skill5");
+        Events.Raise(new MobActionEvent(boss.Uid, "skill5", (sbyte)(boss.FacingRight ? 1 : -1)));
+        var crackSt = _assets.Mob(PapulatusData.CrackInTimeMob);
+        foreach (var (x, y) in PapulatusData.CrackSpawnPoints)
+        {
+            var crack = Plant(_uids.NextMob(), PapulatusData.CrackInTimeMob, f.Map, x, y, crackSt);
+            crack.Rooted = true;
+            crack.Harmless = true; // damage handled by TickPapulatusCracks
+            crack.FacingRight = false;
+            AddMob(crack);
+            FightSpawn(crack, facingRight: false, firstAction: "stand");
+            f.Cracks.Add(new PapulatusFight.CrackInstance { Uid = crack.Uid, X = x, Y = y, LifeLeftMs = PapulatusData.P1S5LifetimeMs });
+        }
+    }
+
+    public void CastPapulatusCurse(PapulatusFight f, Mob boss, List<(int id, float x, float y)> here, byte curseKind)
+    {
+        f.CurseKind = curseKind;
+        f.BossCurseMs = curseKind == PapulatusData.CurseStun ? PapulatusData.CurseStunBossMs : PapulatusData.CurseSealBossMs;
+        f.P1S1CdMs = curseKind == PapulatusData.CurseStun ? PapulatusData.CurseStunCooldownMs : PapulatusData.CurseSealCooldownMs;
+        f.P1ActionCdMs = PapulatusData.P1ActionCooldownMs;
+        f.P1AnimLockMs = PapulatusData.P1AnimLockMs("skill1");
+        Events.Raise(new MobActionEvent(boss.Uid, "skill1", (sbyte)(boss.FacingRight ? 1 : -1)));
+
+        int minSec = curseKind == PapulatusData.CurseStun ? 15 : 10;
+        int maxSec = curseKind == PapulatusData.CurseStun ? 40 : 20;
+        f.CursePlayerMs.Clear();
+        foreach (var p in here)
+            f.CursePlayerMs[p.id] = f.Rng.Next(minSec, maxSec + 1) * 1000;
+
+        // Clear previous curse timer mobs and spawn 5 x 8500007 (×2) + 2 x 8500008 (÷2).
+        ClearPapulatusCurseMobs(f);
+        foreach (var (mobId, x, y) in PapulatusData.CurseTimerMobSpawns)
+        {
+            var st = _assets.Mob(mobId);
+            var m = Plant(_uids.NextMob(), mobId, f.Map, x, y, st);
+            m.Rooted = true;
+            m.Harmless = true;
+            AddMob(m);
+            FightSpawn(m, facingRight: false, firstAction: "stand");
+            f.CurseMobUids.Add(m.Uid);
+        }
+    }
+
+    private void ResolvePapulatusP1Pending(PapulatusFight f, PapulatusFight.PendingP1Attack p, List<(int id, float x, float y)> here)
+    {
+        if (p.Action == "attack1")
+        {
+            foreach (var pl in here)
+            {
+                bool hit = p.ColumnXs.Any(cx =>
+                    Math.Abs(pl.x - cx) <= PapulatusData.P1A1ColHalfW
+                    && pl.y >= PapulatusData.GroundY + PapulatusData.P1A1TopOffset
+                    && pl.y <= PapulatusData.GroundY + PapulatusData.P1A1BottomOffset);
+                if (hit)
+                    Events.Raise(new FixedHurtEvent(f.Map, PapulatusData.P1A1DamagePct, pl.id, ShakeForce: 200));
+            }
+        }
+        else if (p.Action == "attack2")
+        {
+            float left = p.OriginX + (p.FacingRight ? -PapulatusData.P1A2RbX : PapulatusData.P1A2LtX);
+            float right = p.OriginX + (p.FacingRight ? -PapulatusData.P1A2LtX : PapulatusData.P1A2RbX);
+            foreach (var pl in here)
+            {
+                if (pl.x >= left && pl.x <= right && pl.y >= p.OriginY + PapulatusData.P1A2LtY && pl.y <= p.OriginY + PapulatusData.P1A2RbY)
+                {
+                    int knock = pl.x >= p.OriginX ? 1 : -1;
+                    Events.Raise(new FixedHurtEvent(f.Map, PapulatusData.P1A2DamagePct, pl.id, KnockDir: (sbyte)knock, ShakeForce: 220));
+                }
+            }
+        }
+    }
+
+    private bool TickPapulatusCracks(PapulatusFight f, int ms, List<(int id, float x, float y)> here)
+    {
+        bool dirty = false;
+        foreach (int pid in f.CrackHitCds.Keys.ToList())
+        {
+            int left = f.CrackHitCds[pid] - ms;
+            if (left <= 0) f.CrackHitCds.Remove(pid);
+            else f.CrackHitCds[pid] = left;
+        }
+        for (int i = f.Cracks.Count - 1; i >= 0; i--)
+        {
+            var c = f.Cracks[i];
+            c.LifeLeftMs -= ms;
+            var live = LiveByUid(c.Uid);
+            if (live == null || c.LifeLeftMs <= 0)
+            {
+                if (live != null) RemoveFightMob(live);
+                f.Cracks.RemoveAt(i);
+                dirty = true;
+                continue;
+            }
+            foreach (var pl in here)
+            {
+                if (f.CrackHitCds.ContainsKey(pl.id)) continue;
+                if (Math.Abs(pl.x - c.X) <= PapulatusData.P1S5HalfW
+                    && pl.y >= c.Y + PapulatusData.P1S5TopOffset
+                    && pl.y <= c.Y + PapulatusData.P1S5BottomOffset)
+                {
+                    f.CrackHitCds[pl.id] = PapulatusData.P1S5TouchCooldownMs;
+                    Events.Raise(new FixedHurtEvent(f.Map, PapulatusData.P1S5DamagePct, pl.id, ShakeForce: 250));
+                }
+            }
+        }
+        return dirty;
+    }
+
+    private bool TickPapulatusCurse(PapulatusFight f, int ms, List<(int id, float x, float y)> here)
+    {
+        bool dirty = false;
+        if (f.BossCurseMs > 0)
+        {
+            f.BossCurseMs = Math.Max(0, f.BossCurseMs - ms);
+            dirty = true;
+        }
+        foreach (int pid in f.CursePlayerMs.Keys.ToList())
+        {
+            if (!here.Any(p => p.id == pid)) // dead or left battle map -> clear curse
+            {
+                f.CursePlayerMs.Remove(pid);
+                dirty = true;
+                continue;
+            }
+            int next = f.CursePlayerMs[pid] - ms;
+            if (next <= 0)
+            {
+                f.CursePlayerMs.Remove(pid);
+                if (f.CurseKind == PapulatusData.CurseStun)
+                    Events.Raise(new FixedHurtEvent(f.Map, 0, pid, Status: PlayerStatus.Stun, StatusMs: PapulatusData.CurseStunDurationMs));
+                else
+                    Events.Raise(new PlayerDebuffEvent(f.Map, Net.DebuffSeal, 1, PapulatusData.CurseSealDurationMs, 0, Owner: pid));
+                dirty = true;
+            }
+            else
+            {
+                f.CursePlayerMs[pid] = next;
+                dirty = true;
+            }
+        }
+        if (f.BossCurseMs == 0 && f.CursePlayerMs.Count == 0 && f.CurseKind != PapulatusData.CurseNone)
+        {
+            f.CurseKind = PapulatusData.CurseNone;
+            ClearPapulatusCurseMobs(f);
+        }
+        return dirty;
+    }
+
+    public bool ApplyPapulatusTimeItem(int playerId, int map, int itemId)
+    {
+        if (map != PapulatusData.BattleMap || !PapulatusData.IsInstantTimeItem(itemId)) return false;
+        if (!_cpapFights.TryGetValue(map, out var f) || !f.CursePlayerMs.TryGetValue(playerId, out int cur)) return false;
+        int next = itemId == PapulatusData.TimeDoubleItemId
+            ? Math.Min(PapulatusData.CurseMaxPlayerMs, cur * 2)
+            : Math.Max(PapulatusData.CurseMinPlayerMs, cur / 2);
+        f.CursePlayerMs[playerId] = next;
+        Events.Raise(f.ToRoomEvent());
+        return true;
+    }
+
+    private void ClearPapulatusP1WarningsAndCracks(PapulatusFight f)
+    {
+        f.PendingP1Attacks.Clear();
+        foreach (var c in f.Cracks)
+            if (LiveByUid(c.Uid) is { } mob) RemoveFightMob(mob);
+        f.Cracks.Clear();
+        f.CrackHitCds.Clear();
+    }
+
+    private void ClearPapulatusCurseMobs(PapulatusFight f)
+    {
+        foreach (int uid in f.CurseMobUids)
+            if (LiveByUid(uid) is { } mob) RemoveFightMob(mob);
+        f.CurseMobUids.Clear();
+    }
+
+    private void OnPapulatusCurseMobDied(PapulatusFight f, Mob m, int attacker)
+    {
+        f.CurseMobUids.Remove(m.Uid);
+        int itemId = m.MobId == PapulatusData.CurseTimerMobA ? PapulatusData.TimeDoubleItemId : PapulatusData.TimeHalfItemId;
+        var data = _maps[m.Map];
+        AddDrop(data, m.Map, m.X, FeetOnFloor(m), m.X, m.Y - 24f, "use", DropKind.Item, itemId, 1, 0, owner: attacker);
+    }
+
     private void OnPapulatusOrbDied(PapulatusFight f, int uid)
     {
         if (!f.IsOrbUid(uid)) return;
@@ -341,6 +667,12 @@ public sealed partial class MobWorld
         if (f.Cleared || f.Failed) return;
 
         // Room mechanisms (cranes, lasers, and remaining alarm timer) explicitly persist across P1 -> P2!
+        ClearPapulatusP1WarningsAndCracks(f);
+        ClearPapulatusCurseMobs(f);
+        f.CursePlayerMs.Clear();
+        f.BossCurseMs = 0;
+        f.CurseKind = PapulatusData.CurseNone;
+        f.P1AnimLockMs = 0;
         var st = _assets.Mob(PapulatusData.Phase2Mob);
         var p2 = Plant(_uids.NextMob(), PapulatusData.Phase2Mob, f.Map, m.X, m.Y, st);
         p2.MaxHp = PapulatusData.Phase2MaxHp;
@@ -389,6 +721,12 @@ public sealed partial class MobWorld
         f.LaserExplosionMs = 0;
         foreach (var c in f.Cranes) { c.HolderPlayerId = -1; c.HoldLeftMs = 0; c.OffsetY = 0; }
         f.CraneReleaseCds.Clear();
+        ClearPapulatusP1WarningsAndCracks(f);
+        ClearPapulatusCurseMobs(f);
+        f.CursePlayerMs.Clear();
+        f.BossCurseMs = 0;
+        f.CurseKind = PapulatusData.CurseNone;
+        f.P1AnimLockMs = 0;
         ClearPapulatusClockwork(f);
         ClearHazards(f.Map);
         _cpapFights.Remove(f.Map);

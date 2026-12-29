@@ -1184,7 +1184,11 @@ public readonly record struct PapulatusRoomEvent(
     int LaserBlock0,
     int LaserBlock1,
     int AlarmLeftMs,
-    int ExplosionMs) : IWorldEvent
+    int ExplosionMs,
+    int BossCurseMs = 0,
+    byte CurseKind = 0,
+    int[]? CursePlayerIds = null,
+    int[]? CursePlayerMs = null) : IWorldEvent
 {
     byte IWorldEvent.Type => Net.PapulatusRoom;
     int IWorldEvent.Audience => IWorldEvent.Everyone;
@@ -1205,6 +1209,15 @@ public readonly record struct PapulatusRoomEvent(
         w.Write(LaserBlock1);
         w.Write(AlarmLeftMs);
         w.Write(ExplosionMs);
+        w.Write(BossCurseMs);
+        w.Write(CurseKind);
+        int count = CursePlayerIds != null && CursePlayerMs != null ? Math.Min(CursePlayerIds.Length, Math.Min(CursePlayerMs.Length, 16)) : 0;
+        w.Write((byte)count);
+        for (int i = 0; i < count; i++)
+        {
+            w.Write(CursePlayerIds![i]);
+            w.Write(CursePlayerMs![i]);
+        }
     }
 
     public static PapulatusRoomEvent Decode(BinaryReader r)
@@ -1214,8 +1227,16 @@ public readonly record struct PapulatusRoomEvent(
         for (int i = 0; i < ys.Length; i++) ys[i] = r.ReadInt16();
         var holders = new int[PapulatusData.Cranes.Length];
         for (int i = 0; i < holders.Length; i++) holders[i] = r.ReadInt32();
-        return new(map, ys, holders, r.ReadSByte(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(), r.ReadSingle(),
-            r.ReadInt32(), r.ReadInt32(), r.ReadInt32(), r.ReadInt32());
+        sbyte laserPair = r.ReadSByte();
+        float a0 = r.ReadSingle(), a1 = r.ReadSingle(), l0 = r.ReadSingle(), l1 = r.ReadSingle();
+        int b0 = r.ReadInt32(), b1 = r.ReadInt32(), alarm = r.ReadInt32(), exp = r.ReadInt32();
+        int bossCurse = r.ReadInt32();
+        byte curseKind = r.ReadByte();
+        int count = r.ReadByte();
+        var cIds = count > 0 ? new int[count] : Array.Empty<int>();
+        var cMs = count > 0 ? new int[count] : Array.Empty<int>();
+        for (int i = 0; i < count; i++) { cIds[i] = r.ReadInt32(); cMs[i] = r.ReadInt32(); }
+        return new(map, ys, holders, laserPair, a0, a1, l0, l1, b0, b1, alarm, exp, bossCurse, curseKind, cIds, cMs);
     }
 }
 

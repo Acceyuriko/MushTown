@@ -17,6 +17,8 @@ public partial class MushTownGame
     private readonly Dictionary<int, UiFramesData> _cpapLaserRepeat = new();
     private readonly Dictionary<int, UiFramesData> _cpapLaserBlocked = new();
     private readonly List<string> _cpapExplosionFrames = new();
+    private readonly List<string> _cpapCurseIcons = new();
+    private readonly List<string> _cpapCurseDigits = new();
 
     internal PapulatusRoomEvent? PapulatusRoomState => _cpapRoom;
 
@@ -82,6 +84,25 @@ public partial class MushTownGame
                 if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
                 LoadTexture(rel);
                 _cpapExplosionFrames.Add(rel);
+            }
+        }
+        string curseMeta = Path.Combine(_assetsDir, "papulatus", "skill_241_3.json");
+        if (File.Exists(curseMeta))
+        {
+            var counts = LoadJson<Dictionary<string, int>>(curseMeta);
+            for (int i = 0; i < counts.GetValueOrDefault("affected"); i++)
+            {
+                string rel = $"papulatus/skill_241_3/affected/{i}.png";
+                if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
+                LoadTexture(rel);
+                _cpapCurseIcons.Add(rel);
+            }
+            for (int i = 0; i < counts.GetValueOrDefault("num"); i++)
+            {
+                string rel = $"papulatus/skill_241_3/num/{i}.png";
+                if (!File.Exists(Path.Combine(_assetsDir, rel))) break;
+                LoadTexture(rel);
+                _cpapCurseDigits.Add(rel);
             }
         }
     }
@@ -153,6 +174,41 @@ public partial class MushTownGame
                 _spriteBatch.Draw(tex, new Rectangle(0, 0, GameWidth, GameHeight), Color.White);
             }
         }
+
+        // 4. Dual-timer curse overhead clock & digit sprites (skill_241_3)
+        if (_cpapCurseIcons.Count > 0)
+        {
+            if (room.BossCurseMs > 0)
+            {
+                var bossArt = _mobs.Values.FirstOrDefault(m => m.Mob == PapulatusData.Phase1Mob);
+                if (bossArt != null)
+                    DrawPapulatusCurseClock((int)bossArt.X, (int)bossArt.Y - 260, (room.BossCurseMs + 999) / 1000, ms);
+            }
+            if (room.CursePlayerIds != null && room.CursePlayerMs != null)
+            {
+                int myIdx = Array.IndexOf(room.CursePlayerIds, LocalPlayerId);
+                if (myIdx >= 0 && myIdx < room.CursePlayerMs.Length && room.CursePlayerMs[myIdx] > 0)
+                    DrawPapulatusCurseClock((int)_mover.X, (int)_mover.Y - 125, (room.CursePlayerMs[myIdx] + 999) / 1000, ms);
+            }
+        }
+    }
+
+    private void DrawPapulatusCurseClock(int worldX, int worldY, int seconds, int ms)
+    {
+        var icon = _textures[_cpapCurseIcons[(ms / 180) % _cpapCurseIcons.Count]];
+        int sx = worldX - _camera.X;
+        int sy = worldY - _camera.Y + ShakeY;
+        _spriteBatch.Draw(icon, new Vector2(sx - icon.Width / 2f, sy - icon.Height / 2f), Color.White);
+        if (_cpapCurseDigits.Count < 10) return;
+        string digits = Math.Max(0, seconds).ToString();
+        int totalW = digits.Sum(ch => _textures[_cpapCurseDigits[ch - '0']].Width);
+        int dx = sx - totalW / 2;
+        foreach (char ch in digits)
+        {
+            var d = _textures[_cpapCurseDigits[ch - '0']];
+            _spriteBatch.Draw(d, new Vector2(dx, sy + icon.Height / 2f - d.Height / 2f), Color.White);
+            dx += d.Width;
+        }
     }
 
     private void DrawLaserRay(PapulatusData.LaserObjSpec obj, float angleDeg, float len, bool blocked, int typeIdx, int ms)
@@ -187,7 +243,7 @@ public partial class MushTownGame
 
     private bool PosePapulatusP2Shot(string name)
     {
-        if (!name.StartsWith("cpap2-", StringComparison.Ordinal)) return false;
+        if (!name.StartsWith("cpap2-", StringComparison.Ordinal) && !name.StartsWith("cpap3-", StringComparison.Ordinal)) return false;
         if (_mapSession.Id != PapulatusData.BattleMap) return false;
         ApplySpawnFull(902, PapulatusData.Phase1Mob, PapulatusData.OrbSpawnX, PapulatusData.GroundY, PapulatusData.Phase1MaxHp, PapulatusData.Phase1MaxHp, false, "stand", 0);
         ApplyBossStateCore(new BossStateEvent(_mapSession.Id, PapulatusData.Phase1Mob, 1, LeftMs: PapulatusData.TimeLimitMs, Deaths: PapulatusData.MaxDeaths, BossFlags: PapulatusData.FlagReactorHidden), trustEvent: true);
@@ -229,6 +285,31 @@ public partial class MushTownGame
             _clientHazards.Add(new ClientHazard { Uid = 6001, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = -360, Y = PapulatusData.GroundY, CurrentY = -60, FallSpeed = 320f, ElapsedMs = 1100 });
             _clientHazards.Add(new ClientHazard { Uid = 6002, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_61", X = 180, Y = PapulatusData.GroundY, CurrentY = -120, FallSpeed = 320f, ElapsedMs = 950 });
             _clientHazards.Add(new ClientHazard { Uid = 6003, Map = _mapSession.Id, Kind = Net.HazardAtom, ArtKey = "atom_60", X = 420, Y = PapulatusData.GroundY, CurrentY = 20, FallSpeed = 320f, ElapsedMs = 1350 });
+        }
+        else if (name.Contains("p1-skills", StringComparison.Ordinal))
+        {
+            _mover.X = -180;
+            _mover.Y = PapulatusData.GroundY;
+            foreach (int cx in new[] { -600, -200, 200, 600 })
+                ApplyAreaWarning(new AreaWarningEvent(902, "attack1", cx, PapulatusData.GroundY));
+            ApplySpawnFull(910, PapulatusData.CrackInTimeMob, -562, PapulatusData.GroundY, 1_000_000_000L, 1_000_000_000L, false, "stand", 0);
+            ApplySpawnFull(911, PapulatusData.CrackInTimeMob, 662, PapulatusData.GroundY, 1_000_000_000L, 1_000_000_000L, false, "stand", 0);
+            ApplySpawnFull(912, PapulatusData.CurseTimerMobA, -340, PapulatusData.GroundY, 1_079_850L, 1_079_850L, false, "stand", 0);
+            ApplySpawnFull(913, PapulatusData.CurseTimerMobB, 340, PapulatusData.GroundY, 8_098_875L, 8_098_875L, false, "stand", 0);
+            _cpapRoom = new PapulatusRoomEvent(
+                _mapSession.Id,
+                new short[6],
+                new[] { -1, -1, -1, -1, -1, -1 },
+                LaserPair: -1,
+                LaserAngle0: 0f, LaserAngle1: 0f,
+                LaserLen0: 0f, LaserLen1: 0f,
+                LaserBlock0: -1, LaserBlock1: -1,
+                AlarmLeftMs: 0,
+                ExplosionMs: 0,
+                BossCurseMs: 24_000,
+                CurseKind: PapulatusData.CurseSeal,
+                CursePlayerIds: new[] { 0 },
+                CursePlayerMs: new[] { 12_000 });
         }
         SnapCamera();
         return true;
