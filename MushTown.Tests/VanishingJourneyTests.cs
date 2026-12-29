@@ -7,7 +7,7 @@ namespace MushTown.Tests;
 // The Vanishing Journey town, first field and branch maps (450001000, 450001010,
 // 450001011, 450001012; T-20261229204608): the exported map files, their doors, and
 // the two Erda that live there. Like the quest chain sim, these read the exported
-// assets (run the export first; `vanishing` rebuilds just the branch).
+// assets (run the export first; `vanishing` refreshes just the open Vanishing maps).
 [TestClass]
 public sealed class VanishingJourneyTests
 {
@@ -24,19 +24,20 @@ public sealed class VanishingJourneyTests
         return JsonSerializer.Deserialize<MapData>(File.ReadAllText(path))!;
     }
 
-    // The town's only live door is PV02 to the field. The field's cross doors are PV00
+    // The town opens to Lakeshore and the first field. The field's cross doors are PV00
     // back to the town and PV01/PV02 to the two branch maps; the mirror pads inside
     // each map stay on that map. No door leads to a map we do not have.
     [TestMethod]
-    public void Doors_TownAndFieldLinkOnlyToEachOther()
+    public void Doors_TownAndFieldOpenBothRoutes()
     {
         var town = LoadMap(Town);
         var field = LoadMap(Field);
 
         var townDoors = town.Portals.Where(p => p.Tm != PortalRules.NoTarget).ToList();
-        Assert.AreEqual(1, townDoors.Count);
-        Assert.AreEqual(("PV02", Field, "PV00"), (townDoors[0].Pn, townDoors[0].Tm, townDoors[0].Tn));
-        Assert.IsTrue(townDoors[0].Frames.Count > 0); // a live door has art
+        CollectionAssert.AreEquivalent(
+            new[] { ("PV01", 450001005, "PV00"), ("PV02", Field, "PV00") },
+            townDoors.Select(p => (p.Pn, p.Tm, p.Tn)).ToArray());
+        Assert.IsTrue(townDoors.All(p => p.Frames.Count > 0));
 
         var fieldDoors = field.Portals.Where(p => p.Tm != PortalRules.NoTarget && p.Tm != Field).ToList();
         CollectionAssert.AreEquivalent(

@@ -370,58 +370,43 @@ public static partial class Export
         };
     }
 
+    // Full and regional exports share the open-map pipeline, including script
+    // connections, ground checks and removal of NPCs without exported art.
+    private static bool ExportOpenMaps(WzRoot baseRoot, WzRoot str, string dataDir, string outDir,
+        HashSet<string> saved, IEnumerable<int> ids)
+    {
+        var maps = new Dictionary<int, MapData>();
+        foreach (int mapId in ids)
+        {
+            var map = ExportMap(baseRoot, mapId, outDir, saved);
+            if (map == null) return false;
+            maps[mapId] = map;
+        }
+        ConnectVanishingPassages(maps);
+        if (!VerifyLinks(maps)) return false;
+        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir)) return false;
+        var npc = WzRoot.LoadCategory(dataDir, "Npc");
+        var skippedNpcs = new HashSet<int>();
+        foreach (int npcId in maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id))
+            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs)) return false;
+        foreach (var map in maps.Values)
+        {
+            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
+            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
+        }
+        return true;
+    }
+
     public static void Run(string dataDir, string outDir)
     {
         var baseRoot = WzRoot.LoadBase(dataDir, packs: true);
         var saved = new HashSet<string>(); // png names are global: one set for all maps
-        var maps = new Dictionary<int, MapData>();
-        foreach (int mapId in MapIds)
-        {
-            // The Vanishing Journey generated maps are composed from the exported first
-            // field, not read from their WZ scenes (T-20261229204608, T-20261229214935).
-            if (IsGeneratedMap(mapId) && !maps.ContainsKey(VanishingField))
-            {
-                Console.WriteLine($"map {mapId}: generated maps are built from map {VanishingField}, which is not exported yet");
-                Environment.ExitCode = 1;
-                return;
-            }
-            var map = IsGeneratedMap(mapId)
-                ? BuildGeneratedMap(maps[VanishingField], mapId)
-                : ExportMap(baseRoot, mapId, outDir, saved);
-            if (map == null)
-            {
-                Environment.ExitCode = 1;
-                return;
-            }
-            maps[mapId] = map;
-        }
-        if (!VerifyLinks(maps))
-        {
-            Environment.ExitCode = 1;
-            return;
-        }
-        if (!SoundExport.Run(baseRoot, maps.Values.Select(m => m.Info.Bgm), outDir))
-        {
-            Environment.ExitCode = 1;
-            return;
-        }
         var str = WzRoot.LoadCategory(dataDir, "String");
-        var npc = WzRoot.LoadCategory(dataDir, "Npc");
-        var npcIds = maps.Values.SelectMany(m => m.Npcs).Select(n => n.NpcId).Distinct().OrderBy(id => id);
-        var skippedNpcs = new HashSet<int>();
-        foreach (int npcId in npcIds)
+        if (!ExportOpenMaps(baseRoot, str, dataDir, outDir, saved, MapIds))
         {
-            if (!ExportNpc(npc, str, npcId, outDir, saved, skippedNpcs))
-            {
-                Environment.ExitCode = 1;
-                return;
-            }
+            Environment.ExitCode = 1;
+            return;
         }
-        // A skipped NPC has no art or data. The map must not name it: the client looks up every spawn.
-        foreach (var map in maps.Values)
-            map.Npcs.RemoveAll(n => skippedNpcs.Contains(n.NpcId));
-        foreach (var map in maps.Values)
-            WriteJson(Path.Combine(outDir, "maps", $"{map.MapId}.json"), map);
         Console.WriteLine("loading Character and Effect categories...");
         var chara = WzRoot.LoadCategory(dataDir, "Character");
         var effect = WzRoot.LoadCategory(dataDir, "Effect");

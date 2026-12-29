@@ -12,9 +12,7 @@ namespace MushTown.Exporter;
 // world map gains no node and no map becomes enterable - opening stays with the
 // per-region connecting tickets. The two lists are the export set, derived from
 // plans/arcane-river-maps.csv (scope=450 minus the 7 five-turn boundary maps =
-// 492 plan maps; lists/arcane-maps.json keeps the 473 not yet exported: 8 are
-// already in lists/maps.json, 11 are the composed Vanishing maps of
-// T-20261229204608/T-20261229214935 and are never overwritten from WZ here) and
+// 492 plan maps; lists/arcane-maps.json keeps the ones outside lists/maps.json) and
 // plans/arcane-river-mobs.csv + the maps' mob_id_counts (lists/arcane-mobs.json:
 // the 155 static-life ids plus the CSV-registered kinds without static points:
 // 24 AFK flying, 24 AFK control, 3 wild bosses, 3 death-spawned, 1 Arma summon).
@@ -51,9 +49,9 @@ public static partial class Export
         var failedMaps = new List<int>();
         foreach (int mapId in ArcaneMapIds)
         {
-            if (IsGeneratedMap(mapId) || MapIds.Contains(mapId))
+            if (MapIds.Contains(mapId))
             {
-                Console.WriteLine($"map {mapId}: already in the open/composed set, skipped");
+                Console.WriteLine($"map {mapId}: already in the open set, skipped");
                 continue;
             }
             var map = ExportMap(baseRoot, mapId, outDir, saved, keepDoors);

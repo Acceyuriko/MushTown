@@ -35,7 +35,7 @@ public class WorldMapDataTests
         Assert.AreEqual(3, data.Maps.Count(m => m.Parent == ""));
     }
 
-    // Arcane River lists Vanishing Journey, and that page holds the town, the first
+    // Arcane River lists Vanishing Journey, and that page holds the town, passages, the first
     // field, the two branch maps and the ARC30/40 segment maps as the only nodes
     // that open (T-20261229204608, T-20261229214935).
     [TestMethod]
@@ -48,8 +48,8 @@ public class WorldMapDataTests
         var page = byName["WorldMap0821"];
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
-        CollectionAssert.AreEqual(new[] { "Nameless Town", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage", "Weathered Land of Rage and Sorrow", "Weathered Land of Sorrow", "Weathered Land of Sorrow and Joy", "Weathered Land of Joy", "Rock Zone", "Fire Rock Zone", "Fire Zone", "Fire Spirit Zone", "Spirit Zone" }, ours.Select(n => n.Name).ToArray());
-        CollectionAssert.AreEqual(new[] { 450001000, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001110, 450001111, 450001112, 450001113, 450001114 }, ours.Select(n => n.Maps.Single()).ToArray());
+        CollectionAssert.AreEqual(new[] { "Nameless Town", "Lakeshore", "Lake of Oblivion", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage", "Weathered Land of Rage and Sorrow", "Weathered Land of Sorrow", "Weathered Land of Sorrow and Joy", "Weathered Land of Joy", "Mirage Cliff", "Lakeshore", "Fire Zone Cliff", "Rock Zone", "Fire Rock Zone", "Fire Zone", "Fire Spirit Zone", "Spirit Zone" }, ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { 450001000, 450001005, 450001007, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001100, 450001105, 450001107, 450001110, 450001111, 450001112, 450001113, 450001114 }, ours.Select(n => n.Maps.Single()).ToArray());
     }
 
     // The Maple World pages are the ones the file carried before the second world came.

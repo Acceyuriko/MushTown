@@ -5,10 +5,9 @@ using MushTown.Shared;
 namespace MushTown.Tests;
 
 // The ARC30/40 segment maps (450001013-016, 450001110-114) and their Erda
-// (8641002-8641006), T-20261229214935: composed from the exported 450001010 scene
-// and recolored 8641000 pictures by the exporter (`vanishing` rebuilds them).
+// (8641002-8641006). Each map uses its own scene and footholds.
 // Doors and quotas are plans/arcane-river-portals.csv and -maps.csv per map; the
-// generated life count is the raw WZ count times three (the Wheel spread).
+// exported life count is the raw WZ count times three (the Wheel spread).
 [TestClass]
 public sealed class VanishingJourneySegmentTests
 {
@@ -24,9 +23,8 @@ public sealed class VanishingJourneySegmentTests
         return JsonSerializer.Deserialize<MapData>(File.ReadAllText(path))!;
     }
 
-    // Per map: ARC, every created door (pn -> tm/tn), and the generated life counts
-    // per mob. Doors to ungenerated maps are not created (013-016/110-114 PS00/PV00
-    // to 450001260/450001261/450001100), so the door counts here are exact.
+    // Per map: ARC, every exported door (pn -> tm/tn), and the exported life counts
+    // per mob. Only the PS00 gates to the two unopened hidden maps are omitted.
     private static readonly (int Map, int Arc, (string Pn, int Tm, string Tn)[] Doors, (int Mob, int Count)[] Life)[] Specs =
     {
         (450001013, 30, new[] { ("PV00", 450001012, "PV01"), ("PH00", 450001013, "PH01"), ("PH01", 450001013, "PH00") },
@@ -37,7 +35,7 @@ public sealed class VanishingJourneySegmentTests
             new[] { (8641002, 42), (8641003, 45) }),
         (450001016, 30, new[] { ("PV00", 450001014, "PV02"), ("PH00", 450001016, "PH01"), ("PH01", 450001016, "PH00") },
             new[] { (8641003, 78) }),
-        (450001110, 40, new[] { ("PV01", 450001111, "PV00"), ("PV02", 450001112, "PV00") },
+        (450001110, 40, new[] { ("PV00", 450001100, "PV01"), ("PV01", 450001111, "PV00"), ("PV02", 450001112, "PV00") },
             new[] { (8641004, 87) }),
         (450001111, 40, new[] { ("PV00", 450001110, "PV01"), ("PH00", 450001111, "PH01"), ("PH01", 450001111, "PH00") },
             new[] { (8641004, 45), (8641005, 42) }),
@@ -57,7 +55,7 @@ public sealed class VanishingJourneySegmentTests
     public void SegmentMaps_DoorsArcLifeAndGrounds()
     {
         var maps = new Dictionary<int, MapData> { [Town] = LoadMap(Town) };
-        foreach (int id in new[] { Field, 450001011, Rage }.Concat(Specs.Select(s => s.Map))) maps[id] = LoadMap(id);
+        foreach (int id in new[] { Field, 450001011, Rage, 450001100 }.Concat(Specs.Select(s => s.Map))) maps[id] = LoadMap(id);
 
         foreach (var spec in Specs)
         {
@@ -214,14 +212,15 @@ public sealed class VanishingJourneySegmentTests
         Assert.AreEqual(87, world.MobsOn(Mixed013).Count);
     }
 
-    // One whole walking chain, there and back: town -> field -> 450001012 ->
-    // 450001014 -> 450001016, re-entered once with no second crowd, and death on
-    // 450001016 revives to the town (DeathState.ReviveMap reads its ReturnMap).
+    // One whole walking chain, there and back: town -> field -> 450001011 -> field
+    // -> 450001012 -> 450001013 -> back -> 450001014 -> 450001015 -> back ->
+    // 450001016, re-entered once with no second crowd, and death on 450001016
+    // revives to the town (DeathState.ReviveMap reads its ReturnMap).
     [TestMethod]
     public void Chain_TownTo016AndBack_DeathRevivesToTown()
     {
         var world = new MobWorld(Path.Combine(Root, "assets"), WorldRates.Default);
-        var maps = new[] { Town, Field, Rage, 450001014, 450001016 }
+        var maps = new[] { Town, Field, 450001011, Rage, 450001013, 450001014, 450001015, 450001016 }
             .ToDictionary(id => id, LoadMap);
 
         void Walk(int from, string pn, int to)
@@ -235,10 +234,19 @@ public sealed class VanishingJourneySegmentTests
         Assert.AreEqual(0, world.MobsOn(Town).Count);
         Walk(Town, "PV02", Field);
         Assert.AreEqual(66, world.MobsOn(Field).Count);
+        Walk(Field, "PV01", 450001011);
+        Assert.AreEqual(87, world.MobsOn(450001011).Count);
+        Walk(450001011, "PV00", Field);
         Walk(Field, "PV02", Rage);
         Assert.AreEqual(78, world.MobsOn(Rage).Count);
+        Walk(Rage, "PV01", 450001013);
+        Assert.AreEqual(87, world.MobsOn(450001013).Count);
+        Walk(450001013, "PV00", Rage);
         Walk(Rage, "PV02", 450001014);
         Assert.AreEqual(78, world.MobsOn(450001014).Count);
+        Walk(450001014, "PV01", 450001015);
+        Assert.AreEqual(87, world.MobsOn(450001015).Count);
+        Walk(450001015, "PV00", 450001014);
         Walk(450001014, "PV02", 450001016);
         Assert.AreEqual(78, world.MobsOn(450001016).Count);
         world.EnterMap(450001016); // re-entry: no second crowd
@@ -253,35 +261,103 @@ public sealed class VanishingJourneySegmentTests
         Assert.AreEqual(Town, DeathState.ReviveMap(maps[450001016].Info), "death on 450001016 revives to the town");
     }
 
-    // The ARC40 segment walked inside itself: 450001110 -> 450001111 -> back,
-    // -> 450001112 -> 450001113 -> back, -> 450001114 -> back to 450001110, with the
-    // live counts checked at every enter. The segment's entrance (450001110 PV00 ->
-    // 450001100) is deferred to R02 (the 210 -> 200 -> 100 chain); this test walks
-    // doors only inside the segment (T-20261229214935 r1 decision D1-P1/D7-P2).
+    // Check the live mob population along both branches, entering only via doors.
     [TestMethod]
-    public void Arc40Segment_Walk110To114AndBack()
+    public void Arc40Segment_WalkTownTo114AndBack()
     {
         var world = new MobWorld(Path.Combine(Root, "assets"), WorldRates.Default);
-        var maps = new[] { 450001110, 450001111, 450001112, 450001113, 450001114 }
-            .ToDictionary(id => id, LoadMap);
+        int current = Town;
+        world.EnterMap(current);
 
-        void Walk(int from, string pn, int to, int expect)
+        void Walk(string pn, int to, int expect = 0)
         {
-            var door = maps[from].Portals.First(p => p.Pn == pn);
-            Assert.AreEqual(to, door.Tm, $"map {from} door {pn}");
-            world.EnterMap(to);
+            var door = LoadMap(current).Portals.Single(p => p.Pn == pn);
+            Assert.AreEqual(to, door.Tm, $"map {current} door {pn}");
+            var target = LoadMap(to);
+            var land = target.Portals.Single(p => p.Pn == door.Tn);
+            Assert.IsNotNull(SceneMath.ArrivalGround(target.Footholds, land.X, land.Y), $"map {to} {door.Tn}");
+            world.EnterMap(door.Tm);
+            current = door.Tm;
             Assert.AreEqual(expect, world.MobsOn(to).Count, $"map {to} live mobs");
         }
 
-        world.EnterMap(450001110);
-        Assert.AreEqual(87, world.MobsOn(450001110).Count);
-        Walk(450001110, "PV01", 450001111, 87);
-        Walk(450001111, "PV00", 450001110, 87);
-        Walk(450001110, "PV02", 450001112, 84);
-        Walk(450001112, "PV01", 450001113, 87);
-        Walk(450001113, "PV00", 450001112, 84);
-        Walk(450001112, "PV02", 450001114, 78);
-        Walk(450001114, "PV00", 450001112, 84);
-        Walk(450001112, "PV00", 450001110, 87);
+        Walk("PV01", 450001005);
+        Walk("PS00", 450001007);
+        Walk("PCS011", 450001105);
+        Walk("PS01", 450001107);
+        Walk("PCS01", 450001100);
+        Walk("PV01", 450001110, 87);
+        Walk("PV01", 450001111, 87);
+        Walk("PV00", 450001110, 87);
+        Walk("PV02", 450001112, 84);
+        Walk("PV01", 450001113, 87);
+        Walk("PV00", 450001112, 84);
+        Walk("PV02", 450001114, 78);
+        Walk("PV00", 450001112, 84);
+        Walk("PV00", 450001110, 87);
+        Walk("PV00", 450001100);
+        Walk("PV00", 450001107);
+        Walk("PCS00", 450001105);
+        Walk("PS00", 450001007);
+        Walk("PCS00", 450001005);
+        Walk("PV00", Town);
+    }
+
+    // Start at each original landing and use the same walk, drop and Up inputs
+    // as the client. In particular PI01 on 107 is 1320 px above PI00, no ladder.
+    [DataTestMethod]
+    [DataRow(Town, "sp", "PV01", 450001005)]
+    [DataRow(450001005, "PV00", "PS00", 450001007)]
+    [DataRow(450001005, "PS00", "PV00", Town)]
+    [DataRow(450001007, "PI00", "PCS011", 450001105)]
+    [DataRow(450001007, "PI01", "PCS00", 450001005)]
+    [DataRow(450001105, "PS00", "PS01", 450001107)]
+    [DataRow(450001105, "PS01", "PS00", 450001007)]
+    [DataRow(450001107, "PI00", "PCS01", 450001100)]
+    [DataRow(450001107, "PI00", "PCS00", 450001105)]
+    [DataRow(450001107, "PI01", "PCS01", 450001100)]
+    [DataRow(450001107, "PI01", "PCS00", 450001105)]
+    [DataRow(450001100, "PV00", "PV01", 450001110)]
+    [DataRow(450001100, "PV01", "PV00", 450001107)]
+    [DataRow(450001110, "PV00", "PV02", 450001112)]
+    [DataRow(450001110, "PV02", "PV00", 450001100)]
+    [DataRow(450001112, "PV00", "PV02", 450001114)]
+    [DataRow(450001112, "PV02", "PV00", 450001110)]
+    [DataRow(450001114, "PV00", "PV00", 450001112)]
+    public void Passage_WalkFromArrivalToExit(int id, string landing, string exit, int target)
+    {
+        var map = LoadMap(id);
+        var start = map.Portals.Single(p => p.Pn == landing);
+        var door = map.Portals.Single(p => p.Pn == exit);
+        Assert.IsTrue(door.Frames.Count > 0);
+        int startX = landing == "sp" ? map.Info.SpawnX : start.X;
+        var ground = landing == "sp"
+            ? SceneMath.GroundBelow(map.Footholds, startX, map.Info.SpawnY)!
+            : SceneMath.ArrivalGround(map.Footholds, startX, start.Y)!;
+        var mover = new PlayerMover { Map = map };
+        mover.Land(startX, SceneMath.FootholdY(ground, startX), ground);
+        mover.OnTravel();
+        for (int frame = 0; frame < 1200; frame++)
+        {
+            bool drop = id == 450001107 && mover.Y < door.Y && mover.Ground != null;
+            bool up = Math.Abs(mover.X - door.X) < 10 && mover.Ground != null;
+            mover.Input = new PlayerInput
+            {
+                Walk = PlayerMover.WalkSpeed,
+                Jump = PlayerMover.JumpV0,
+                Dir = up || drop || mover.Ground == null ? 0 : Math.Sign(door.X - mover.X),
+                Down = drop,
+                JumpPressed = drop,
+                Up = up,
+                UpPressed = up,
+            };
+            mover.Update(1f / 60);
+            Assert.IsFalse(mover.FellOut);
+            if (mover.Travel == null) continue;
+            Assert.AreSame(door, mover.Travel);
+            Assert.AreEqual(target, door.Tm);
+            return;
+        }
+        Assert.Fail($"stopped at {mover.X},{mover.Y}, door {door.X},{door.Y}");
     }
 }

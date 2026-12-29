@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MushTown.Exporter;
 using MushTown.Shared;
 
 namespace MushTown.Tests;
@@ -84,7 +85,7 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var arcaneMaps = ListIds("arcane-maps");
         Assert.IsTrue(arcaneMaps.All(id => !open.Contains(id)), "an arcane raw map is in the open list");
-        Assert.AreEqual(473, arcaneMaps.Length);
+        Assert.AreEqual(468, arcaneMaps.Length);
         // Both lists stay strictly ascending: the mob loop relies on it (8641000
         // must land on disk before its recolor variants read it).
         foreach (var (ids, name) in new[] { (arcaneMaps, "arcane-maps"), (ListIds("arcane-mobs"), "arcane-mobs") })
@@ -102,6 +103,92 @@ public sealed class ArcaneRiverExportTests
                 if (node.GetProperty("Ours").GetBoolean())
                     Assert.IsTrue(node.GetProperty("Maps").EnumerateArray().Any(id => open.Contains(id.GetInt32())),
                         $"world map page {page.GetProperty("Name")} node {node.GetProperty("Name")} opens with no open-list map");
+    }
+
+    // Each open field must retain its own WZ spawn and door positions, even
+    // when it shares a tileset with 010. A copied scene with relabelled doors
+    // would also have the same footholds as 010.
+    [TestMethod]
+    public void VanishingFields_KeepOwnWzPortalsAndTerrain()
+    {
+        var open = ListIds("maps").ToHashSet();
+        var field = JsonSerializer.Serialize(LoadMap(450001010).Footholds);
+        var rows = ReadCsv("plans/arcane-river-portals.csv").ToLookup(r => int.Parse(r["map_id"]));
+        // The five fields opened by this ticket changed seven CSV script gates
+        // into ordinary, walkable doors (the ticket's connection table).
+        var added = new[] { 450001005, 450001007, 450001100, 450001105, 450001107 };
+        // Four gates take the ground under x: 007 PCS00/PCS011 keep their WZ x
+        // but snap y; 107 PCS00/PCS01 move x to the bottom floor and snap y.
+        // The other three (005 PS00, 105 PS00/PS01) keep their WZ x and y.
+        // Open snaps y whenever it is given an x, even when x equals the WZ value.
+        var links = new Dictionary<(int, string), (int Target, string Landing, int X, int? WzY)>
+        {
+            [(450001005, "PS00")] = (450001007, "PI00", 128, 65),
+            [(450001007, "PCS00")] = (450001005, "PS00", -403, null),
+            [(450001007, "PCS011")] = (450001105, "PS00", 1173, null),
+            [(450001105, "PS00")] = (450001007, "PI01", 552, 71),
+            [(450001105, "PS01")] = (450001107, "PI00", 1348, 64),
+            [(450001107, "PCS00")] = (450001105, "PS01", -1581, null),
+            [(450001107, "PCS01")] = (450001100, "PV00", -1260, null),
+        };
+        foreach (int id in added.Concat(Enumerable.Range(450001011, 6)).Concat(Enumerable.Range(450001110, 5)))
+        {
+            Assert.IsTrue(open.Contains(id));
+            var map = LoadMap(id);
+            Assert.AreNotEqual(field, JsonSerializer.Serialize(map.Footholds), $"map {id} copies 010 terrain");
+            foreach (var row in rows[id])
+            {
+                if (added.Contains(id) && row["script"] != "")
+                {
+                    var scriptDoor = map.Portals.Single(p => p.Pn == row["pn"]);
+                    if (links.TryGetValue((id, scriptDoor.Pn), out var link))
+                    {
+                        Assert.AreEqual(link.Target, scriptDoor.Tm, $"map {id} door {scriptDoor.Pn} target");
+                        Assert.AreEqual(link.Landing, scriptDoor.Tn, $"map {id} door {scriptDoor.Pn} landing");
+                        Assert.AreEqual(PortalRules.Visible, scriptDoor.Pt, $"map {id} door {scriptDoor.Pn} pt");
+                        Assert.IsTrue(scriptDoor.Frames.Count > 0, $"map {id} door {scriptDoor.Pn} has no frames");
+                        Assert.AreEqual(link.X, scriptDoor.X, $"map {id} door {scriptDoor.Pn} x");
+                        var ground = SceneMath.GroundBelow(map.Footholds, scriptDoor.X, map.Info.VrTop)!;
+                        Assert.AreEqual(link.WzY ?? SceneMath.FootholdY(ground, scriptDoor.X), scriptDoor.Y,
+                            $"map {id} door {scriptDoor.Pn} y");
+                        var to = LoadMap(link.Target);
+                        var landing = to.Portals.Single(p => p.Pn == link.Landing);
+                        Assert.IsNotNull(SceneMath.ArrivalGround(to.Footholds, landing.X, landing.Y),
+                            $"map {id} door {scriptDoor.Pn} landing {link.Target}/{link.Landing} has no ground");
+                    }
+                    else
+                    {
+                        Assert.AreEqual(PortalRules.NoTarget, scriptDoor.Tm, $"map {id} door {scriptDoor.Pn} tm");
+                        Assert.AreEqual((int.Parse(row["x"]), int.Parse(row["y"])), (scriptDoor.X, scriptDoor.Y),
+                            $"map {id} door {scriptDoor.Pn}");
+                    }
+                    continue;
+                }
+                int target = int.Parse(row["tm"]);
+                if (target != PortalRules.NoTarget && !open.Contains(target)) continue;
+                var door = map.Portals.Single(p => p.Pn == row["pn"]);
+                Assert.AreEqual((int.Parse(row["x"]), int.Parse(row["y"]), target, row["tn"]),
+                    (door.X, door.Y, door.Tm, door.Tn), $"map {id} door {door.Pn}");
+            }
+        }
+    }
+
+    // vanishing reads the previous full export's mob/8641000.json as input: a
+    // missing file must fail before reading WZ or writing any map.
+    [TestMethod]
+    public void Vanishing_WithoutMobData_FailsBeforeWriting()
+    {
+        string dir = Path.Combine(Path.GetTempPath(), "mushtown-vanishing-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            Assert.IsFalse(Export.RunVanishingBranch(dir));
+            Assert.AreEqual(0, Directory.GetFiles(dir, "*", SearchOption.AllDirectories).Length);
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     // Doors: every exported portal row of portals.csv survives except the two
@@ -171,12 +258,10 @@ public sealed class ArcaneRiverExportTests
                     continue;
                 }
                 bool lands = target.Portals.Any(q => q.Pn == p.Tn);
-                // Known WZ asymmetries, pinned so a new one turns this red: the town
-                // hub carries no PV00/PV01 landing, the composed segment maps carry
-                // no PV00/PS00 landing yet (R02 opens those doors), and one Limina
-                // battlefield door names a landing its town does not have.
-                bool known = (mapId, p.Pn) is (450001003, "PV01") or (450001005, "PV00")
-                    or (450001100, "PV01") or (450001260, "PV00") or (450001261, "PV00")
+                // The town still has no PV00 for 003, the two hidden-map
+                // entrances wait for R02, and Limina has one missing landing.
+                bool known = (mapId, p.Pn) is (450001003, "PV01")
+                    or (450001260, "PV00") or (450001261, "PV00")
                     or (450012310, "west00");
                 Assert.IsTrue(lands || known, $"map {mapId} door {p.Pn} -> {p.Tm}/{p.Tn} has no landing portal");
             }
