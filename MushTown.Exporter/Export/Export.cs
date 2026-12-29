@@ -475,7 +475,10 @@ public static partial class Export
         var ui = WzRoot.LoadCategory(dataDir, "UI"); // the mob Gage fields read MobGage from here
         foreach (int mobId in Mobs.Keys.OrderBy(id => id))
         {
-            if (!ExportMob(mob, str, mobId, outDir, saved, ui: ui))
+            // Arcane River mobs (T-20261229222811) carry meta: the `arcane` export
+            // is their primary writer and a full export must not reshape their
+            // files (the Erda variants clone 8641000, so their shape follows it).
+            if (!ExportMob(mob, str, mobId, outDir, saved, includeMeta: ArcaneMobIds.Contains(mobId), ui: ui))
             {
                 Environment.ExitCode = 1;
                 return;

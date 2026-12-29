@@ -317,7 +317,10 @@ public static partial class Export
         return true;
     }
 
-    private static MapData? ExportMap(WzRoot root, int mapId, string outDir, HashSet<string> saved)
+    // keepDoors: the maps whose doors stay in the json (default: the open export
+    // list MapIds). The Arcane River raw export (T-20261229222811) passes its plan
+    // set so doors between not-yet-open maps survive as data without opening them.
+    private static MapData? ExportMap(WzRoot root, int mapId, string outDir, HashSet<string> saved, HashSet<int>? keepDoors = null)
     {
         if (!MapNodes(root, mapId, out var scene, out var info)) return null;
 
@@ -540,7 +543,7 @@ public static partial class Export
                 // The soft failures: a door to a map we do not export, or to a portal of this same map that
                 // the WZ lacks (450001000 PH00 -> PH01), is dropped so no dead door stays. Any other
                 // bad link still fails in VerifyLinks.
-                if (tm != PortalRules.NoTarget && !MapIds.Contains(tm))
+                if (tm != PortalRules.NoTarget && !(keepDoors?.Contains(tm) ?? MapIds.Contains(tm)))
                 {
                     Console.WriteLine($"map {mapId} portal {pn}: target map {tm} is not exported, portal dropped");
                     continue;

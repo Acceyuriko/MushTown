@@ -113,7 +113,10 @@ public class NodestoneTests
         var mobs = Directory.GetFiles(Path.Combine(Root, "assets", "mob"), "*.json")
             .Select(f => JsonSerializer.Deserialize<MobData>(File.ReadAllText(f))!)
             // Exclude bosses and hidden-HP field summons (e.g. 8800117 Fury's Flame).
-            .Where(m => m.Level >= 200 && !m.Boss && !m.HideHp).ToList();
+            // Only mobs with a drop table are judged here: the Arcane River raw
+            // exports (T-20261229222811) have no table until their connecting ticket.
+            .Where(m => m.Level >= 200 && !m.Boss && !m.HideHp
+                && File.Exists(Path.Combine(Root, "drops", $"{m.MobId}.json"))).ToList();
         var ids = mobs.Select(m => m.MobId).ToList();
         CollectionAssert.Contains(ids, HappyErda);
         CollectionAssert.Contains(ids, 8641001);

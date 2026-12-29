@@ -160,11 +160,15 @@ public sealed class SpawnSpreadTests
             [450001113] = 87, // 15 Blazing + 14 Soulful
             [450001114] = 78 // 26 Soulful
         };
-        var files = Directory.GetFiles(Path.Combine(Root, "assets", "maps"), "*.json");
+        // Only the open maps (lists/maps.json): the Arcane River raw exports
+        // (T-20261229222811) sit in the same folder unopened and are checked by
+        // ArcaneRiverExportTests instead.
+        var openMaps = JsonSerializer.Deserialize<int[]>(File.ReadAllText(
+            Path.Combine(Root, "MushTown.Exporter", "Export", "lists", "maps.json")))!;
         int total = 0, mapsWithLife = 0;
-        foreach (var file in files)
+        foreach (int mapId in openMaps)
         {
-            int mapId = int.Parse(Path.GetFileNameWithoutExtension(file));
+            string file = Path.Combine(Root, "assets", "maps", $"{mapId}.json");
             var map = LoadMap(mapId);
             Assert.AreEqual(expected.GetValueOrDefault(mapId), map.Life.Count, $"map {mapId} life");
             Assert.IsFalse(File.ReadAllText(file).Contains("InstantRespawn"), $"map {mapId} still has InstantRespawn");

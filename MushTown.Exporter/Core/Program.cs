@@ -10,6 +10,7 @@ using MushTown.Exporter;
 //   spine    <skel-file> [bone]              print a .skel rig's bones, slots, and timelines
 //   spinebake [id|all]                       bake ClassSelect rigs to assets/spine/
 //   spineboss [id|all|scan] [OutDir]         export one 2.1 Boss rig, the BossSpineIds set, or scan every mob rig
+//   arcane   [OutDir]                        raw-export the not-yet-open Arcane River plan maps+mobs (lists/arcane-maps.json + lists/arcane-mobs.json); opens nothing (no world-map node)
 //   cra      [OutDir]                        export CRA lobby/5 battle maps, 14 mobs (finalmaxHP), 3 reactors, Bgm29/Mob SFX, MobSkills, and boss UI
 //   cpap     [OutDir]                        export Chaos Papulatus lobby/battle maps, mobs, reactors, BossPapulatus parts, items (no Soul Shard), and boss UI
 //   gollux   [OutDir]                        export Gollux lobby/head/reward maps, mobs 9390600..602/620..623/9601461/9601462/9601463, BGM, and boss UI
@@ -30,6 +31,12 @@ using MushTown.Exporter;
 // so their first argument is their own.
 //
 // Rerun after you pull a change (the client stops at start when a file is missing or old):
+//   arcane - T-20261229222811 raw-exports the not-yet-open Arcane River plan maps (lists/arcane-maps.json) and mobs
+//             (lists/arcane-mobs.json) as data + art only: no world-map/minimap panel is written (those ride
+//             lists/maps.json), and the composed Vanishing maps are never overwritten. Rerun after either list changes.
+//             A full export re-exports the arcane mobs that are in the Mobs table with includeMeta (Export.cs
+//             passes it for ArcaneMobIds), same file shape; the 55 table-outside kinds are written only here.
+//             Exit code: 0 = everything exported; 1 = pinned gaps or failures remain (see the arcane maps/mobs tail lines).
 //   vanishing (or export) - T-20261229204608 adds the Vanishing Journey branch maps 450001011/450001012 and Raging Erda 8641001,
 //             composed from the exported 450001010 scene and 8641000 pictures recolored into mob/8641001/ (no WZ branch scenes read), and refreshes the map panels.
 //             T-20261229214935 adds the ARC30/40 segment maps 450001013-016/450001110-114 (450001012 gains its onward doors) and
@@ -381,6 +388,10 @@ switch (cmd)
 
     case "vanishing":
         Environment.ExitCode = Export.RunVanishingBranch(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
+        return;
+
+    case "arcane":
+        Environment.ExitCode = Export.RunArcaneRiver(Arg(1, ExporterPaths.OutDir)) ? 0 : 1;
         return;
 
     case "zakum":

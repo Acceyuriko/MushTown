@@ -34,6 +34,156 @@ public static partial class Export
         [8641004] = ("8641000", 300), // Stone Erda variant (T-20261229214935)
         [8641005] = ("8641000", 300), // Blazing Erda variant (T-20261229214935)
         [8641006] = ("8641000", 300), // Soulful Erda variant (T-20261229214935)
+        // Arcane River plan mobs (T-20261229222811): every mob_id_counts id of the 492 plan maps
+        // that is not already listed above; own art (link mobs take frames via info/link in ExportMob).
+        [8641007] = ("8641007", 300), // Tranquil Erda
+        [8641012] = ("8641012", 300), // Arma's Follower
+        [8641013] = ("8641013", 300), // Joyful Erda
+        [8641014] = ("8641014", 300), // Soulful Erda
+        [8641015] = ("8641015", 300), // Arma's Follower
+        [8641022] = ("8641022", 300), // Happy Erda
+        [8641023] = ("8641023", 300), // Raging Erda
+        [8641024] = ("8641024", 300), // Sad Erda
+        [8641025] = ("8641025", 300), // Joyful Erda
+        [8641029] = ("8641029", 300), // Arma's Follower
+        [8641051] = ("8641051", 300), // Erda Rat
+        [8641052] = ("8641052", 300), // Monto
+        [8641053] = ("8641053", 300), // Seeker T-Drone Model A
+        [8641054] = ("8641054", 300), // Seeker T-Drone Model B
+        [8641055] = ("8641055", 300), // Combat T-Drone Model A
+        [8641056] = ("8641056", 300), // Combat T-Drone Model B
+        [8641057] = ("8641057", 300), // Exterminator T-Drone Model A
+        [8641058] = ("8641058", 300), // Exterminator T-Drone Model B
+        [8641066] = ("8641066", 300), // Strong Seeker T-Drone Model A
+        [8641067] = ("8641067", 300), // Strong Seeker T-Drone Model B
+        [8641068] = ("8641068", 300), // Strong Combat T-Drone Model A
+        [8641069] = ("8641069", 300), // Strong Combat T-Drone Model B
+        [8641070] = ("8641070", 300), // Strong Exterminator T-Drone Model A
+        [8641071] = ("8641071", 300), // Strong Exterminator T-Drone Model B
+        [8642000] = ("8642000", 300), // Pinedeer
+        [8642001] = ("8642001", 300), // Bighorn Pinedeer
+        [8642002] = ("8642002", 300), // Ewenana
+        [8642003] = ("8642003", 300), // Ramanana
+        [8642004] = ("8642004", 300), // Flyon
+        [8642005] = ("8642005", 300), // Angry Flyon
+        [8642006] = ("8642006", 300), // Unripe Wolfruit
+        [8642007] = ("8642007", 300), // Ripe Wolfruit
+        [8642008] = ("8642008", 300), // Green Catfish
+        [8642009] = ("8642009", 300), // Blue Catfish
+        [8642010] = ("8642010", 300), // Rhyturtle
+        [8642011] = ("8642011", 300), // Boss Rhyturtle
+        [8642012] = ("8642012", 300), // Crilia
+        [8642013] = ("8642013", 300), // Patriarch Crilia
+        [8642014] = ("8642014", 300), // Birdshark
+        [8642015] = ("8642015", 300), // Patriarch Birdshark
+        [8642017] = ("8642017", 300), // Ripe Wolfruit
+        [8642018] = ("8642018", 300), // Angry Flyon
+        [8642019] = ("8642019", 300), // Blue Catfish
+        [8642020] = ("8642020", 300), // Boss Rhyturtle
+        [8642021] = ("8642021", 300), // Patriarch Crilia
+        [8642022] = ("8642022", 300), // Patriarch Birdshark
+        [8642050] = ("8642050", 300), // Monkeyrog
+        [8642051] = ("8642051", 300), // Bunshroom
+        [8642052] = ("8642052", 300), // Lytone
+        [8642053] = ("8642053", 300), // Stonepy
+        [8642054] = ("8642054", 300), // Kumpider
+        [8642055] = ("8642055", 300), // Squirrelnon
+        [8642060] = ("8642060", 300), // Potent Monkeyrog
+        [8642061] = ("8642061", 300), // Potent Bunshroom
+        [8642062] = ("8642062", 300), // Potent Lytone
+        [8642063] = ("8642063", 300), // Potent Stonepy
+        [8642064] = ("8642064", 300), // Potent Kumpider
+        [8642065] = ("8642065", 300), // Potent Squirrelnon
+        [8642100] = ("8642100", 300), // Veritate
+        [8642101] = ("8642101", 300), // Volar
+        [8642102] = ("8642102", 300), // Oceanleli
+        [8642103] = ("8642103", 300), // Hyades
+        [8642104] = ("8642104", 300), // Denebola
+        [8642105] = ("8642105", 300), // Lilli Borea
+        [8642106] = ("8642106", 300), // Angelus
+        [8643000] = ("8643000", 300), // Dreamkeeper
+        [8643001] = ("8643001", 300), // Paper Bag Alley Citizen
+        [8643002] = ("8643002", 300), // Wood Board Alley Citizen
+        [8643003] = ("8643003", 300), // Gallina
+        [8643004] = ("8643004", 300), // Gallus
+        [8643005] = ("8643005", 300), // Angry Victory Plate
+        [8643006] = ("8643006", 300), // Crooked Victory Plate
+        [8643007] = ("8643007", 300), // Red Dancing Shoes
+        [8643008] = ("8643008", 300), // Angry Masquerade Citizen
+        [8643009] = ("8643009", 300), // Insane Masquerade Citizen
+        [8643010] = ("8643010", 300), // Blue-eyed Gargoyle
+        [8643011] = ("8643011", 300), // Red-eyed Gargoyle
+        [8643012] = ("8643012", 300), // Weakened Dreamkeeper
+        [8643014] = ("8643014", 300), // Crooked Victory Plate
+        [8643015] = ("8643015", 300), // Red Dancing Shoes
+        [8643016] = ("8643016", 300), // Red-eyed Gargoyle
+        [8644000] = ("8644000", 300), // Water Spirit
+        [8644001] = ("8644001", 300), // Sun Spirit
+        [8644002] = ("8644002", 300), // Earth Spirit
+        [8644003] = ("8644003", 300), // Snow Cloud Spirit
+        [8644004] = ("8644004", 300), // Thunder Cloud Spirit
+        [8644005] = ("8644005", 300), // Toxic Spirit
+        [8644006] = ("8644006", 300), // Volatile Spirit
+        [8644007] = ("8644007", 300), // Befuddled Spirit
+        [8644008] = ("8644008", 300), // Anguished Spirit
+        [8644009] = ("8644009", 300), // Mournful Spirit
+        [8644010] = ("8644010", 300), // Discordant Spirit
+        [8644400] = ("8644400", 300), // Xenoroid Echo Type A
+        [8644401] = ("8644401", 300), // Xenoroid Echo Type B
+        [8644402] = ("8644402", 300), // Nameless Cat
+        [8644403] = ("8644403", 300), // Powerful Gangster
+        [8644404] = ("8644404", 300), // Strong Gangster
+        [8644405] = ("8644405", 300), // Blue Shadow
+        [8644406] = ("8644406", 300), // Red Shadow
+        [8644407] = ("8644407", 300), // Experiment Gone Wrong
+        [8644408] = ("8644408", 300), // Big Experiment Gone Wrong
+        [8644409] = ("8644409", 300), // Thralled Guard
+        [8644410] = ("8644410", 300), // Thralled Warhammer Knight
+        [8644411] = ("8644411", 300), // Thralled Wizard
+        [8644412] = ("8644412", 300), // Thralled Archer
+        [8644500] = ("8644500", 300), // Ahtuin
+        [8644501] = ("8644501", 300), // Atus
+        [8644502] = ("8644502", 300), // Bellalion
+        [8644503] = ("8644503", 300), // Bellalis
+        [8644504] = ("8644504", 300), // Aranya
+        [8644505] = ("8644505", 300), // Aranea
+        [8644506] = ("8644506", 300), // Keeper of Light
+        [8644507] = ("8644507", 300), // Keeper of Darkness
+        [8644508] = ("8644508", 300), // Light Executor
+        [8644509] = ("8644509", 300), // Dark Executor
+        [8644614] = ("8644614", 300), // Soot Beast
+        [8644615] = ("8644615", 300), // Soot Talon
+        [8644616] = ("8644616", 300), // Soot Slug
+        [8644617] = ("8644617", 300), // Soot Core
+        [8644618] = ("8644618", 300), // Crushing Glare
+        [8644619] = ("8644619", 300), // Burst Glare
+        [8644700] = ("8644700", 300), // Entangled Fragment
+        [8644701] = ("8644701", 300), // Faith Fragment
+        [8644702] = ("8644702", 300), // Dark Miscreation
+        [8644703] = ("8644703", 300), // Dark Construct
+        [8644704] = ("8644704", 300), // Despairing Wing
+        [8644705] = ("8644705", 300), // Despairing Blade
+        [8644706] = ("8644706", 300), // Silent Knight
+        [8644707] = ("8644707", 300), // Silent Scout
+        [8644708] = ("8644708", 300), // Silent Rogue
+        [8644709] = ("8644709", 300), // Silent Watchman
+        [8644710] = ("8644710", 300), // Silent Assassin
+        [8644711] = ("8644711", 300), // Despairing Soul
+        [8644712] = ("8644712", 300), // Despairing Prisoner
+        [8645010] = ("8645010", 300), // Ancestion
+        [8645011] = ("8645011", 300), // Ascendion
+        [8645012] = ("8645012", 300), // Transcendion
+        [8645022] = ("8645022", 300), // Embrion
+        [8645023] = ("8645023", 300), // Foreberion
+        [8645040] = ("8645040", 300), // Ascendion
+        [8645051] = ("8645051", 300), // Cygnus Soldier
+        [8645053] = ("8645053", 300), // Resistance Soldier
+        [8645057] = ("8645057", 300), // Belle
+        [8645058] = ("8645058", 300), // Brighton
+        [8645070] = ("8645070", 300), // Powerful Ascendion
+        [8645071] = ("8645071", 300), // Powerful Foreberion
+        [8645072] = ("8645072", 300), // Powerful Embrion
+        [9834610] = ("9834610", 300), // Scarecrow Waiting Map
         [5130108] = ("5130108", 300), // Miner Zombie (211041700, the return map of 807300100); aggro is a feel number
     };
 
@@ -219,7 +369,9 @@ public static partial class Export
             frameImg = linkedImg;
         bool IsActionMeta(string actName, string childName) =>
             childName is "info" or "zigzag" or "repeat" or "repeatFrameTime" or "repeatFrameIdx" or "speak" or "desc"
-            || (childName == "hit" && actName.StartsWith("skill", StringComparison.Ordinal) && PapulatusMobIds.Contains(mobId));
+            || (childName == "hit" && actName.StartsWith("skill", StringComparison.Ordinal) && PapulatusMobIds.Contains(mobId))
+            // Arcane mobs 8644410/8644412/8644617 carry their hit frames beside info, not under it.
+            || (childName == "hit" && actName.StartsWith("attack", StringComparison.Ordinal) && ArcaneMobIds.Contains(mobId));
         bool badMeta = false;
         foreach (Wz_Node action in frameImg.Nodes)
         {
@@ -513,7 +665,7 @@ public static partial class Export
                 attacks.Add(def);
             }
             if (attacks.Count > 0) data.Attacks = attacks;
-            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId) || PinkBeanMobIds.Contains(data.MobId) || PapulatusMobIds.Contains(data.MobId)))
+            if (mob != null && saved != null && (GolluxMobIds.Contains(data.MobId) || CraMobIds.Contains(data.MobId) || CygnusMobIds.Contains(data.MobId) || PrincessNoMobIds.Contains(data.MobId) || PinkBeanMobIds.Contains(data.MobId) || PapulatusMobIds.Contains(data.MobId) || ArcaneMobIds.Contains(data.MobId)))
             {
                 var effects = new List<MobAction>();
                 var hits = new List<MobAction>();
@@ -521,15 +673,28 @@ public static partial class Export
                 var balls = new List<MobAction>();
                 foreach (int action in attacks.Select(a => a.Action).Distinct().OrderBy(n => n))
                 {
-                    if (img.Nodes[$"attack{action}"]?.Nodes["info"] is not { } aInfo) continue;
+                    var actionNode = img.Nodes[$"attack{action}"];
+                    if (actionNode?.Nodes["info"] is not { } aInfo) continue;
                     string aName = $"attack{action}";
-                    if (ExportSubFrames(mob, aInfo.Nodes["effect"], $"mob/{data.MobId}/{aName}_effect", aName, outDir, saved) is { } eff)
+                    // Bulk raw export only: a broken subframe (8641011's effect stub) drops that
+                    // one effect instead of the whole mob; the boss families keep the loud throw.
+                    MobAction? Sub(Wz_Node? node, string suffix)
+                    {
+                        try { return ExportSubFrames(mob, node, $"mob/{data.MobId}/{aName}_{suffix}", aName, outDir, saved); }
+                        catch (InvalidDataException ex) when (ArcaneMobIds.Contains(data.MobId))
+                        {
+                            Console.WriteLine($"mob {data.MobId} {aName}_{suffix}: subframes skipped ({ex.Message})");
+                            return null;
+                        }
+                    }
+                    if (Sub(aInfo.Nodes["effect"], "effect") is { } eff)
                         effects.Add(eff);
-                    if (ExportSubFrames(mob, aInfo.Nodes["hit"], $"mob/{data.MobId}/{aName}_hit", aName, outDir, saved) is { } hit)
+                    // 8644410/8644412/8644617 carry hit frames beside info, not under it.
+                    if (Sub(aInfo.Nodes["hit"] ?? actionNode.Nodes["hit"], "hit") is { } hit)
                         hits.Add(hit);
-                    if (ExportSubFrames(mob, aInfo.Nodes["areaWarning"], $"mob/{data.MobId}/{aName}_warn", aName, outDir, saved) is { } warn)
+                    if (Sub(aInfo.Nodes["areaWarning"], "warn") is { } warn)
                         warnings.Add(warn);
-                    if (ExportSubFrames(mob, aInfo.Nodes["ball"], $"mob/{data.MobId}/{aName}_ball", aName, outDir, saved) is { } ball)
+                    if (Sub(aInfo.Nodes["ball"], "ball") is { } ball)
                         balls.Add(ball);
                 }
                 if (effects.Count > 0) data.AttackEffects = effects;
