@@ -493,6 +493,8 @@ public sealed class MobAttackDef
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Magic { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int BulletSpeed { get; set; } // WZ info/attack/<idx>/bulletSpeed (type 2 shots, px/s)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool FixAttack { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public int FixDamR { get; set; }

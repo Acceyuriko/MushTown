@@ -16,7 +16,7 @@ internal sealed class ServerAssets : Component
     private readonly Dictionary<int, DropTable> _dropTables = new();
     private readonly Dictionary<int, ItemData> _itemDefs = new();
     private readonly Dictionary<int, MinionKit> _minions = new();
-    private readonly Dictionary<int, MobMeleeKit?> _melee = new();
+    private readonly Dictionary<int, MobAttackKit?> _attacks = new();
     private MobSkillTable? _mobSkills; // assets/mobskill.json
 
     public ServerAssets(string dir) => Dir = dir;
@@ -44,7 +44,7 @@ internal sealed class ServerAssets : Component
             mob.Revive?.Count ?? 0, mob.Flies, mob.TouchBox, mob.BodyAttack, // how many the list names (Opachu 8800115 splits into two 8800116)
             MobBox.HasBoxes(mob, rig) ? (mob, rig) : null, mob.FixedDamage, mob.Invincible);
         _dropTables[mobId] = new DropTable(LoadDropTable(mobId)); // before the numbers are cached: a table that fails to load leaves nothing half done
-        _melee[mobId] = MobMeleeKit.Read(mob);
+        _attacks[mobId] = MobAttackKit.Read(mob);
         _stats[mobId] = st;
         return st;
     }
@@ -52,9 +52,9 @@ internal sealed class ServerAssets : Component
     // Raw MobData (attacks, skills, effects) cached separately from MobStats so boss AIs can read WZ metadata.
     public MobData MobData(int mobId) => LoadJson<MobData>(Path.Combine(Dir, "mob", $"{mobId}.json"));
 
-    // The melee kit Mob() cached with the mob's stats (MobMeleeKit.Read): a cache
+    // The attack kit Mob() cached with the mob's stats (MobAttackKit.Read): a cache
     // lookup only, so a mob added during a tick never reads a file there.
-    public MobMeleeKit? Melee(int mobId) => _melee.GetValueOrDefault(mobId);
+    public MobAttackKit? Attacks(int mobId) => _attacks.GetValueOrDefault(mobId);
 
     public MobSkillTable MobSkills() => _mobSkills ??= LoadJson<MobSkillTable>(Path.Combine(Dir, "mobskill.json"));
 

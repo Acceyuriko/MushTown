@@ -576,6 +576,7 @@ public static partial class Export
                     Cooltime = Int(a, "cooltime", 0),
                     ConMp = Int(a, "conMP", 0),
                     Magic = Flag(a, "magic"),
+                    BulletSpeed = Int(a, "bulletSpeed", 0),
                     FixAttack = Flag(a, "fixAttack"),
                     FixDamR = Int(a, "fixDamR", 0),
                     FixDamRType = Int(a, "fixDamRType", 0),
@@ -600,6 +601,10 @@ public static partial class Export
                     AfterDelay = Int(a, "afterDelay", 0),
                     Text = a.Nodes["text"]?.Value is string atkText && atkText.Length > 0 ? atkText : null,
                 };
+                // WZ omits bulletSpeed on some single-slot normal type-2 slots (8644403/4404/4412/4709):
+                // 300 px/s is what the eight single-slot normal type-2 slots give (the 0+2 dual mobs'
+                // second slots are WZ 400/300, not defaults), the project default (T-20261230002332).
+                if (def.Type == 2 && def.BulletSpeed <= 0) def.BulletSpeed = 300;
                 if ((a.Nodes["callSkillWithData"] ?? a.Nodes["callSkill"]) is { } callNode)
                 {
                     int cSkill = Int(callNode, "skill", 0);

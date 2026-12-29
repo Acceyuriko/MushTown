@@ -477,7 +477,7 @@ public sealed class ArcaneRiverExportTests
         foreach (int mobId in batch)
         {
             var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", $"{mobId}.json")))!;
-            Assert.IsNotNull(MobMeleeKit.Read(mob), $"mob {mobId} has no melee kit");
+            Assert.IsNotNull(MobAttackKit.Read(mob), $"mob {mobId} has no attack kit");
         }
     }
 
@@ -502,5 +502,64 @@ public sealed class ArcaneRiverExportTests
                 }
             }
         }
+    }
+
+    // T-20261230002332: the 12 normal type-2 shots and the 5 dual-slot second
+    // slots export sp/r/bulletSpeed and their attackN ball frames; the four WZ
+    // slots without bulletSpeed get the 300 px/s project default.
+    private static readonly int[] Type2Mobs =
+    {
+        8641002, 8641008, 8642050, 8642060, 8644001, 8644005, 8644008, 8644010, 8644403, 8644404, 8644412, 8644709
+    };
+
+    private static readonly int[] DualSlotMobs = { 8642012, 8642013, 8642014, 8642015, 8644007 };
+
+    [TestMethod]
+    public void ExportedArcaneType2Shots_MatchCsvAndReadAKit()
+    {
+        var csv = ReadCsv("plans/arcane-river-mobs.csv").ToDictionary(r => int.Parse(r["mob_id"]));
+        int slots = 0;
+        foreach (int mobId in Type2Mobs.Concat(DualSlotMobs))
+        {
+            bool dual = DualSlotMobs.Contains(mobId);
+            var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(Root, "assets", "mob", $"{mobId}.json")))!;
+            Assert.AreEqual(dual ? 2 : 1, mob.Attacks!.Count, $"mob {mobId} attack slots");
+            var attack = mob.Attacks[dual ? 1 : 0];
+            Assert.AreEqual(2, attack.Type, $"mob {mobId} type-2 slot");
+            string part = csv[mobId]["attacks"].Split(';').First(p => p.Contains("type=2"));
+            int action = int.Parse(Regex.Match(part, @">attack(\d+)").Groups[1].Value);
+            Assert.AreEqual(action, attack.Action, $"mob {mobId} action");
+            Assert.AreEqual(int.Parse(Regex.Match(part, @"attackAfter=(\d+)").Groups[1].Value), attack.AttackAfter, $"mob {mobId} attackAfter");
+            var sp = Regex.Match(part, @"range/sp=(-?\d+),(-?\d+)");
+            Assert.AreEqual(int.Parse(sp.Groups[1].Value), attack.Range!.SpX, $"mob {mobId} sp x");
+            Assert.AreEqual(int.Parse(sp.Groups[2].Value), attack.Range.SpY, $"mob {mobId} sp y");
+            Assert.AreEqual(int.Parse(Regex.Match(part, @"range/r=(\d+)").Groups[1].Value), attack.Range.R, $"mob {mobId} r");
+            var speed = Regex.Match(part, @"bulletSpeed=(\d+)");
+            Assert.AreEqual(speed.Success ? int.Parse(speed.Groups[1].Value) : 300, attack.BulletSpeed, $"mob {mobId} bulletSpeed");
+            var frames = mob.Actions.FirstOrDefault(a => a.Name == $"attack{action}")?.Frames;
+            Assert.IsTrue(frames is { Count: > 0 } && frames.Sum(f => f.Delay) > attack.AttackAfter, $"mob {mobId} attack{action} frames");
+            var ball = mob.AttackBalls?.FirstOrDefault(b => b.Name == $"attack{action}");
+            Assert.IsTrue(ball is { Frames.Count: > 0 }, $"mob {mobId} attack{action} ball frames");
+            var kit = MobAttackKit.Read(mob);
+            Assert.IsNotNull(kit, $"mob {mobId} attack kit");
+            var move = kit!.Moves[dual ? 1 : 0];
+            Assert.AreEqual(MobAttackKind.Ball, move.Kind, $"mob {mobId} ball move");
+            Assert.AreEqual(attack.Range.SpX, move.SpX, $"mob {mobId} kit sp x");
+            Assert.AreEqual(attack.Range.SpY, move.SpY, $"mob {mobId} kit sp y");
+            Assert.AreEqual(attack.Range.R, move.Range, $"mob {mobId} kit r");
+            Assert.AreEqual(attack.BulletSpeed, move.BulletSpeed, $"mob {mobId} kit speed");
+            var lists = new List<MobAction>[] { mob.Actions, mob.AttackHits ?? new(), mob.AttackBalls ?? new(), mob.AttackEffects ?? new() };
+            foreach (var act in lists.SelectMany(l => l))
+            {
+                Assert.IsTrue(act.Frames.Count > 0, $"mob {mobId} {act.Name} has no frames");
+                foreach (var frame in act.Frames)
+                {
+                    Assert.IsFalse(string.IsNullOrEmpty(frame.Image), $"mob {mobId} {act.Name} frame has no image");
+                    Assert.IsTrue(File.Exists(Path.Combine(Root, "assets", frame.Image)), $"mob {mobId} {act.Name} frame missing: {frame.Image}");
+                }
+            }
+            slots++;
+        }
+        Assert.AreEqual(17, slots, "type-2 slots in scope");
     }
 }

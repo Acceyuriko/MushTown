@@ -378,6 +378,9 @@ public partial class MushTownGame
             if (PotionCooldownMs == 0) throw new InvalidDataException($"--potioncd: map {_mapSession.Id} has no potion cooldown (--map 280030000)");
             _combat.Fighter.PotionLeftMs = _shot.PotionCd * 1000;
         }
+        if (_shot.At is { } at && _shot.Aiticks > 0) // --at: the AI steps start from there (ground nearest below y, or the spawn y)
+            StandAt(at.X, SceneMath.GroundBelow(_mapSession.Map.Footholds, at.X, at.Y ?? _mapSession.Map.Info.SpawnY)
+                ?? throw new InvalidDataException($"--at found no ground at x {at.X}"));
         RunShotAi();
         SnapCamera();
     }
@@ -1084,10 +1087,17 @@ public partial class MushTownGame
     }
 
     // --aiticks <n>: n 100ms AI steps at the posed feet. Moves and respawns
-    // show; touches don't (the demo must not die mid-pose). Zero ticks skips.
+    // show; touches don't (the demo must not die mid-pose) unless --worldhurts
+    // asks for the world's Hurts to land (a ball hit shows its number and flash).
+    // The client hazards step like a live frame first, so a normal mob's shot
+    // (a HazardOrb) flies at its speed. Zero ticks skips.
     private void RunShotAi()
     {
-        for (int i = 0; i < _shot.Aiticks; i++) ShotTick(100);
+        for (int i = 0; i < _shot.Aiticks; i++)
+        {
+            StepHazardsAndDebuffs(100f, allowInput: false);
+            ShotTick(100);
+        }
     }
 
     // --bossmob <id> --bossat <x,y>: stage one Spine mob before the player and pose its rig. --at places the
@@ -1347,6 +1357,10 @@ public partial class MushTownGame
         }
         ApplyWorldFx(world); // a hit that landed in this step may have started Ignite's wall or armed a blast
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
+        if (_shot.WorldHurts) // --worldhurts: the world's hurts land (the dodge roll is fixed at 1, like --hurt)
+            foreach (var h in ev.Hurts)
+                if (ApplyHurt(h.Damage, h.Uid, h.Mob, 1.0))
+                    break;
         // The shot runs the world: its poses advance too (a normal mob's attack1
         // and its effect frames show after --aiticks); a bound mob stays frozen.
         foreach (var m in _mobs.Values) m.Update(ms / 1000f);

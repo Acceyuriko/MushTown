@@ -263,6 +263,7 @@ public sealed partial class MobWorld
     {
         foreach (var m in _lives.Where(m => m.Map == map).ToList())
             RemoveFightMob(m);
+        _mobBalls.RemoveAll(b => b.Map == map);
         foreach (var d in _drops.Live<GroundDrop>().Where(d => d.Map == map).ToList())
             _drops.Remove(d);
         foreach (var g in _graves.Live<Grave>().Where(g => g.Map == map).ToList())
@@ -315,7 +316,7 @@ public sealed partial class MobWorld
         body.Add(m);
         if (m.Pose != null) body.Add(m.Pose);
         body.Add(new LiveMob { Mob = m, Run = MobRuns });
-        if (_assets.Melee(m.MobId) is { } melee) body.Add(new MobMeleeBrain { World = this, Mob = m, Kit = melee });
+        if (_assets.Attacks(m.MobId) is { } attacks) body.Add(new MobAttackBrain { World = this, Mob = m, Kit = attacks });
         _mobs.Add(body);
     }
 
@@ -410,6 +411,7 @@ public sealed partial class MobWorld
         _tickTargets = _rooms.Count == 0 ? players : players.Where(p =>
             !_rooms.TryGetValue(RoomKey(p.map), out var room) ||
             (!Players.IsDead(p.id) && room.Deaths.GetValueOrDefault(p.id, BossRoomState.StartDeaths) > 0)).ToList();
+        TickMobBalls(ms, _tickTargets); // before the mobs step: a ball fired by this tick's attack starts flying on the next
         foreach (var fight in _bossFights.Values.ToList()) // an awaiting body is planted on the tick its wait runs out; the fight clock is 0 on that tick and runs from the next
         {
             if (RequireBossReady && (!_rooms.TryGetValue(fight.Map, out var room) || !room.Started)) continue;

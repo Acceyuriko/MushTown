@@ -45,6 +45,8 @@ using MushTown.Exporter;
 //             T-20261229222629: the Erda mobs 8641001-8641006 are exported by `export`/`arcane` from their own WZ art.
 //   export  - T-20261230002331: a linked mob (info/link) reads its attack metadata (attackAfter, range, hit/effect/ball)
 //             from the linked image. Rerun the full `export` for the linked mobs outside the arcane plan.
+//   export  - T-20261230002332: normal type-2 shots export bulletSpeed (300 when WZ omits it) and the server fires them.
+//             Rerun the full `export` for every type-2 mob JSON.
 //   gollux (or export) - T-20261223102910 exports Gollux accessory sets 315..318 (assets/set/315..318.json) and populates SetId on the 16 Gollux accessory item defs (including flat incMHP/incMMP and display-only Freeze 10241).
 //   gollux (or export) - adds Lucia's shop currency icon (item/4310288_shop.png) from info/iconShop.
 //   gollux (or export) - Hellux 3-core update adds reward heart 9601462 and overrides 9390600..602 HP to 350B/350B/70B (9601461 retained).

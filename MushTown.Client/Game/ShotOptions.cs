@@ -70,6 +70,7 @@ public sealed record ShotOptions
     public bool Wear { get; set; } // --wear: the demo wears its whole EQUIP bag
     public string? WearOnly { get; set; } // --wear-only: keep only these comma-separated slots
     public int Aiticks { get; set; } // --aiticks <n>: n 100ms AI steps at the posed feet
+    public bool WorldHurts { get; set; } // --worldhurts (with --aiticks): the AI steps apply the world's Hurts (dodge roll forced to 1): a mob's attack lands on the demo
     public int Deaths { get; set; } = -1; // --deaths <0..5>: the death count of a boss battle map (-1: the room's own, 5)
     public bool Revive { get; set; } // --revive (with --screen death): the OK button is pressed after the death (the real Revive)
     public bool BossKill { get; set; } // --bosskill: the boss body of the battle map is summoned and killed, so the room is in its after-kill time

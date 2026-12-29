@@ -85,6 +85,43 @@ public sealed class TempAssets : IDisposable
         AddDrops(mob, """[{"Item":2000000,"Chance":0.1,"Count":1},{"Item":2000003,"Chance":0.04,"Count":1}]""");
     }
 
+    // A ground mob with one WZ type-2 shot (T-20261230002332): attack1's frame
+    // delay is the animation time, sp/r/bulletSpeed the WZ shot.
+    public void AddBallMob(int mob, long hp, long touch = 5, int attackAfter = 300, int attackMs = 600,
+        int spX = -50, int spY = -30, int range = 500, int bulletSpeed = 300, int attackRatio = 100,
+        long exp = 0, int level = 0)
+    {
+        File.WriteAllText(Path.Combine(Dir, "mob", $"{mob}.json"),
+            $"{{\"MobId\":{mob},\"Level\":{level},\"MaxHp\":{hp},\"Def\":0,\"Exp\":{exp},\"Touch\":{touch},\"BodyAttack\":true," +
+            "\"Speed\":40,\"Aggro\":200,\"Boss\":false," +
+            "\"Actions\":[{\"Name\":\"stand\",\"Frames\":[{\"Image\":\"\",\"Delay\":180,\"OriginX\":0,\"OriginY\":0}]}," +
+            $"{{\"Name\":\"attack1\",\"Frames\":[{{\"Image\":\"\",\"Delay\":{attackMs},\"OriginX\":0,\"OriginY\":0}}]}}]," +
+            $"\"Attacks\":[{{\"Index\":0,\"Action\":1,\"Type\":2,\"AttackRatio\":{attackRatio},\"BulletSpeed\":{bulletSpeed},\"AttackAfter\":{attackAfter}," +
+            $"\"Range\":{{\"SpX\":{spX},\"SpY\":{spY},\"R\":{range}}}}}]," +
+            "\"AttackBalls\":[{\"Name\":\"attack1\",\"Frames\":[{\"Image\":\"\",\"Delay\":120,\"OriginX\":0,\"OriginY\":0}]}]}");
+        AddDrops(mob, """[{"Item":2000000,"Chance":0.1,"Count":1},{"Item":2000003,"Chance":0.04,"Count":1}]""");
+    }
+
+    // The 0+2 pair (T-20261230002332): attack1 is the WZ melee box, attack2 a shot.
+    public void AddDualSlotMob(int mob, long hp, long touch = 5, int attackAfter = 300, int attackMs = 600,
+        int ltX = -100, int ltY = -100, int rbX = 0, int rbY = 0,
+        int spX = -50, int spY = -30, int range = 600, int bulletSpeed = 300, int attackRatio = 100,
+        long exp = 0, int level = 0)
+    {
+        File.WriteAllText(Path.Combine(Dir, "mob", $"{mob}.json"),
+            $"{{\"MobId\":{mob},\"Level\":{level},\"MaxHp\":{hp},\"Def\":0,\"Exp\":{exp},\"Touch\":{touch},\"BodyAttack\":true," +
+            "\"Speed\":40,\"Aggro\":200,\"Boss\":false," +
+            "\"Actions\":[{\"Name\":\"stand\",\"Frames\":[{\"Image\":\"\",\"Delay\":180,\"OriginX\":0,\"OriginY\":0}]}," +
+            $"{{\"Name\":\"attack1\",\"Frames\":[{{\"Image\":\"\",\"Delay\":{attackMs},\"OriginX\":0,\"OriginY\":0}}]}}," +
+            $"{{\"Name\":\"attack2\",\"Frames\":[{{\"Image\":\"\",\"Delay\":{attackMs},\"OriginX\":0,\"OriginY\":0}}]}}]," +
+            $"\"Attacks\":[{{\"Index\":0,\"Action\":1,\"AttackRatio\":{attackRatio},\"AttackAfter\":{attackAfter}," +
+            $"\"Range\":{{\"LtX\":{ltX},\"LtY\":{ltY},\"RbX\":{rbX},\"RbY\":{rbY}}}}}," +
+            $"{{\"Index\":1,\"Action\":2,\"Type\":2,\"AttackRatio\":{attackRatio},\"BulletSpeed\":{bulletSpeed},\"AttackAfter\":{attackAfter}," +
+            $"\"Range\":{{\"SpX\":{spX},\"SpY\":{spY},\"R\":{range}}}}}]," +
+            "\"AttackBalls\":[{\"Name\":\"attack2\",\"Frames\":[{\"Image\":\"\",\"Delay\":120,\"OriginX\":0,\"OriginY\":0}]}]}");
+        AddDrops(mob, """[{"Item":2000000,"Chance":0.1,"Count":1},{"Item":2000003,"Chance":0.04,"Count":1}]""");
+    }
+
     // A boss with a rig and its bounding box, like the Zakum body: -149..128 x, -372..-8 y from the feet, on one bone which the dive (attack9) takes 400 px down
     // in 1.37 s and the coming out (skillAfter7) brings back. vertices: another box (x y pairs from the feet, y up).
     public void AddRigMob(int mob, long hp, string vertices = "-149,8,128,8,128,372,-149,372")

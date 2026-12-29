@@ -43,7 +43,7 @@ public partial class MushTownGame
 
     private void ApplyHazardSpawn(HazardSpawnEvent e)
     {
-        if (e.Kind == Net.HazardOrb)
+        if (e.Kind == Net.HazardOrb && !e.ArtKey.StartsWith("mobball/", StringComparison.Ordinal))
             GameLog($"hazard orb recv uid={e.Uid} map={e.Map} x={e.X:F0} y={e.Y:F0} endX={e.StartY:F0}");
         if (e.Map != _mapSession.Id) return;
         if (e.Kind == Net.HazardGround && e.ArtKey == "pno/fx_002_attack")

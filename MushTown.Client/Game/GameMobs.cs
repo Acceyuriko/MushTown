@@ -91,6 +91,22 @@ public partial class MushTownGame
     private (UiFramesData Raw, List<MobFrame> Frames) LoadEffectSheet(string key)
     {
         if (_effectSheetCache.TryGetValue(key, out var entry)) return entry;
+        if (key.StartsWith("mobball/", StringComparison.Ordinal))
+        {
+            // "mobball/<mobId>/attack<N>": one normal ground mob's WZ ball frames (T-20261230002332).
+            var parts = key.Split('/');
+            if (parts.Length != 3 || !int.TryParse(parts[1], out int mobId))
+                throw new ArgumentException($"invalid mob ball key: '{key}'", nameof(key));
+            var ball = LoadMob(mobId).AttackBalls?.FirstOrDefault(b => b.Name == parts[2])
+                ?? throw new InvalidDataException($"mob {mobId} has no AttackBalls {parts[2]}");
+            foreach (var f in ball.Frames)
+                if (f.Image != "") LoadTexture(f.Image);
+            var ballRaw = new UiFramesData
+            {
+                Frames = ball.Frames.Select(f => new UiFrame { Image = f.Image, Ox = f.OriginX, Oy = f.OriginY, Delay = f.Delay }).ToList(),
+            };
+            return _effectSheetCache[key] = (ballRaw, ball.Frames);
+        }
         if (key == PrincessNoData.GoldfishBallArt)
         {
             var ball = LoadMob(PrincessNoData.GoldfishMob).AttackBalls?.FirstOrDefault()
