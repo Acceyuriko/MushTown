@@ -53,13 +53,13 @@ public sealed class ChuChuWestTests
         (BelowFalls, 130, new[] { ("in00", Torrent3, "out00"), ("pt_BackToArc1", DampFalls, "PCS00") }, new[] { (8642011, 84) }),
         (MutoDescent, 0, new[] { ("pt_muto", QuietPath, "out00") }, Array.Empty<(int, int)>()),
         (QuietPath, 0, new[] { ("in00", Village, "out02"), ("out00", MutoDescent, "pt_muto") }, Array.Empty<(int, int)>()),
-        (BackSkywhale, 0, new[] { ("in00", Village, "out05") }, Array.Empty<(int, int)>()),
+        (BackSkywhale, 0, new[] { ("in00", Village, "out05"), ("out00", 450015020, "west00") }, Array.Empty<(int, int)>()),
     };
 
     [TestMethod]
     public void WestMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [DampFalls] = LoadMap(DampFalls), [450002004] = LoadMap(450002004), [450002016] = LoadMap(450002016) };
+        var maps = new Dictionary<int, MapData> { [DampFalls] = LoadMap(DampFalls), [450002004] = LoadMap(450002004), [450002016] = LoadMap(450002016), [450015020] = LoadMap(450015020) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // V2 -> CC1 preset link now enabled.
@@ -100,10 +100,10 @@ public sealed class ChuChuWestTests
             }
         }
 
-        // 025 out00 waits for YY1 (450015020): stays NoTarget with no dead art.
+        // YY1 (T-20261230002434) enabled 450002025 out00 -> 450015020 west00.
         var toYumYum = maps[BackSkywhale].Portals.Single(p => p.Pn == "out00");
-        Assert.AreEqual(PortalRules.NoTarget, toYumYum.Tm, "450002025 out00 preset until YY1");
-        Assert.AreEqual(0, toYumYum.Frames.Count, "450002025 out00 has no dead art");
+        Assert.AreEqual((450015020, "west00"), (toYumYum.Tm, toYumYum.Tn), "450002025 out00 -> 450015020");
+        Assert.IsTrue(toYumYum.Frames.Count > 0, "450002025 out00 has art");
 
         // StreamUp pt=9 triggers stay untouched with no art on 450002011-015.
         foreach (int id in new[] { Entrance, Torrent1, Torrent2, Torrent3, BelowFalls })

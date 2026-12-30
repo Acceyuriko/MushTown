@@ -36,8 +36,9 @@ public sealed class MapLifeIndexTests
     // (T-20261229222629, T-20261230002428), the cave segment maps
     // (T-20261230002427), the Reverse City entry, mid and end segment maps
     // (T-20261230002429, T-20261230002430, T-20261230002431), and the Chu Chu
-    // west and east segment maps (T-20261230002432, T-20261230002433) are listed
-    // in the panel data with a spawn index and their mobs, so their world-map nodes open them.
+    // west and east segment maps (T-20261230002432, T-20261230002433), and the
+    // Yum Yum Island west segment maps (T-20261230002434) are listed in the panel
+    // data with a spawn index and their mobs, so their world-map nodes open them.
     [TestMethod]
     public void SegmentMaps_AreListedWithTheirMobs()
     {
@@ -107,6 +108,15 @@ public sealed class MapLifeIndexTests
             [450014300] = new[] { 8641066, 8641067 },
             [450014310] = new[] { 8641068, 8641069 },
             [450014320] = new[] { 8641070, 8641071 },
+            [450015030] = new[] { 8642050 },
+            [450015040] = new[] { 8642050, 8642051 },
+            [450015050] = new[] { 8642051 },
+            [450015070] = new[] { 8642050 },
+            [450015080] = new[] { 8642050, 8642051 },
+            [450015090] = new[] { 8642051 },
+            [450015110] = new[] { 8642052 },
+            [450015120] = new[] { 8642052, 8642053 },
+            [450015130] = new[] { 8642053 },
         };
         foreach (var (id, mobs) in expected)
         {
