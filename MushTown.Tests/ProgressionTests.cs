@@ -368,6 +368,7 @@ public class ProgressionTests
     {
         foreach (var (id, slot, _) in DemoSlots.All)
         {
+            if (EquipSlots.IsMultiSlot(slot)) continue; // multi-slot equips fill empty boxes first (tested in MultiSlotEquipTests)
             int oldId = id + 1_000_000;
             var defs = new Dictionary<int, ItemData>
             {
@@ -383,8 +384,8 @@ public class ProgressionTests
         }
     }
 
-    // Rings share one finger: wearing a second swaps the first out, and a
-    // ring coexists with the weapon (different slots).
+    // Four ring fingers coexist: wearing a second distinct ring fills ring2
+    // instead of swapping the first out, and both coexist with the weapon.
     [TestMethod]
     public void WearPiece_RingsSwapOneFinger()
     {
@@ -393,10 +394,11 @@ public class ProgressionTests
         Assert.IsTrue(chara.WearId(ItemData.BambooRing, EquipDefs()));
         Assert.AreEqual(2, chara.Gear!.Count);
         Assert.IsTrue(chara.WearId(ItemData.InkRing, EquipDefs()));
-        Assert.AreEqual(2, chara.Gear.Count);
+        Assert.AreEqual(3, chara.Gear.Count);
         CollectionAssert.Contains(chara.WornIds(), ItemData.Mop);
+        CollectionAssert.Contains(chara.WornIds(), ItemData.BambooRing);
         CollectionAssert.Contains(chara.WornIds(), ItemData.InkRing);
-        Assert.AreEqual(1, chara.BagCount(ItemData.BambooRing)); // swapped out
+        Assert.AreEqual(0, chara.BagCount(ItemData.BambooRing)); // stays worn in ring1
     }
 
     // A top, pants and overall share the body area: an overall takes both

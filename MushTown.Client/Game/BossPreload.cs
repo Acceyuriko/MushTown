@@ -168,7 +168,7 @@ public partial class MushTownGame
         return manifest.EffectSheets.All(_effectSheetCache.ContainsKey)
             && manifest.DebuffEffects.All(_debuffArt.ContainsKey)
             && manifest.AtomEffects.All(_atomArt.ContainsKey)
-            && BattleImages(manifest).All(_textures.ContainsKey);
+            && (_resources.Shot || BattleImages(manifest).All(_textures.ContainsKey));
     }
 
     // Cold loads upload frames when they read each sheet. Cached metadata can outlive
@@ -335,12 +335,13 @@ public partial class MushTownGame
             var keys = manifest.AtomEffects;
             steps.Add(($"{manifest.Key} atom effects", () => { foreach (string key in keys) LoadAtomArt(key); }));
         }
-        foreach (var batch in BattleImages(manifest).Where(path => !_textures.ContainsKey(path)).Distinct().Chunk(16))
-            steps.Add(($"{manifest.Key} battle images", () =>
-            {
-                foreach (string path in batch) LoadTexture(path);
-            }
-            ));
+        if (!_resources.Shot)
+            foreach (var batch in BattleImages(manifest).Where(path => !_textures.ContainsKey(path)).Distinct().Chunk(16))
+                steps.Add(($"{manifest.Key} battle images", () =>
+                {
+                    foreach (string path in batch) LoadTexture(path);
+                }
+                ));
 
         var plan = new BossSpinePreloadPlan(primaryMobId, mainRigPath, effectRigs, flashKeys, armIds, groundImages, fightMobIds);
         _bossPreload.Begin(plan, steps);

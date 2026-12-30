@@ -14,6 +14,7 @@ internal sealed class TextureResources : Component
     private Texture2D? _fallback;
 
     internal TextureCache Textures { get; }
+    internal bool Shot => _shot;
     internal int SyncLoads { get; private set; } // actual cache misses loaded on the game thread
     internal AssetLoader? Loader { get; private set; }
 

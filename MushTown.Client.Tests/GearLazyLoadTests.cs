@@ -69,18 +69,18 @@ public sealed class GearLazyLoadTests
 
         var entry = (List<string>)TestGame.Call(game, "EntryTextures")!;
         Assert.IsTrue(entry.Count > 0);
-        // "sit" reuses cached stand1 art with no separate gear json disk load (same as CosmeticLazyLoadTests).
+        // Every drawn action loads its gear json once (including exported sit.json).
         int expectedWorn = chara.WornIds().Where(id => game.Items[id].HasArt)
-            .Sum(id => Net.Actions.Count(a => a != "sit" && (bool)TestGame.Call(game, "GearDrawnInAction", id, a)!));
+            .Sum(id => Net.Actions.Count(a => (bool)TestGame.Call(game, "GearDrawnInAction", id, a)!));
         Assert.AreEqual(expectedWorn, game.GearDiskLoads);
         Assert.IsFalse(gear.ContainsKey(("01062145", "stand1")));
 
-        // Remote peer wearing a cash bottom loads only the actions that draw it (ghoststand skipped, sit reuses stand1).
+        // Remote peer wearing a cash bottom loads only the actions that draw it (ghoststand skipped, sit included).
         int beforePeer = game.GearDiskLoads;
         var peer = new AppearanceEvent(2, 0, ItemData.DefaultHair, ItemData.DefaultFace, new[] { 1062145 }, new[] { ItemData.StarterOverall });
         TestGame.Call(game, "SubmitPeerLook", peer);
-        int expectedPeer = Net.Actions.Count(a => a != "sit" && (bool)TestGame.Call(game, "GearDrawnInAction", 1062145, a)!);
-        Assert.AreEqual(Net.Actions.Length - 2, expectedPeer);
+        int expectedPeer = Net.Actions.Count(a => (bool)TestGame.Call(game, "GearDrawnInAction", 1062145, a)!);
+        Assert.AreEqual(Net.Actions.Length - 1, expectedPeer);
         Assert.AreEqual(beforePeer + expectedPeer, game.GearDiskLoads);
         Assert.IsTrue(gear.ContainsKey(("01062145", "walk1")));
         Assert.IsTrue(gear.ContainsKey(("01062145", "jump")));

@@ -87,9 +87,9 @@ public sealed class CosmeticLazyLoadTests
         Assert.AreEqual(4, game.Delays("jump", 0, CielHair).Count);
         Assert.AreEqual(4, (int)TestGame.Call(game, "FrameCount", "jump")!);
 
-        // Full peer look loads all hair/face actions once ("sit" reuses cached stand1, so 1 fewer disk load).
+        // Full peer look loads all hair/face actions once (including exported sit.json).
         TestGame.Call(game, "SubmitPeerLook", peer);
-        int expectedLoads = Net.Actions.Length - 1;
+        int expectedLoads = Net.Actions.Length;
         Assert.AreEqual(expectedLoads, game.HairDiskLoads);
         Assert.AreEqual(expectedLoads, game.FaceDiskLoads);
 

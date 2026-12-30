@@ -345,6 +345,7 @@ public sealed class CashShopCosmeticsTests
         game.RunOneFrame();
         var chat = TestGame.Get<ChatWindow>(game, "_chatWindow");
         for (int i = 0; i < 30; i++) chat.AddSystem($"line {i}");
+        chat.ApplyMinimised(false); // chat starts minimised by default; expand it so Build mounts _log
         chat.Build();
         var log = (ChatLog)typeof(ChatWindow).GetField("_log", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(chat)!;
         var gfx = TestGame.Get<UiGfx>(game, "_gfx");

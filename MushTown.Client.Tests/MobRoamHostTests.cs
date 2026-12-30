@@ -37,7 +37,11 @@ public class MobRoamHostTests
         (walk.X, walk.Y) = (-201, -805); // he stands on the flat floor where the map puts several of its mobs
         var mobs = (MobWorld)typeof(GameServer).GetMethod("WorldOf", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(server, new object[] { boss.Id })!; // his boss room
         var mobLock = Field(server, "_mobLock");
-        lock (mobLock) mobs.SummonBossBody(BossMap);
+        lock (mobLock)
+        {
+            mobs.MarkBossReady(BossMap, boss.Id);
+            mobs.SummonBossBody(BossMap);
+        }
         Pump(2000);
         lock (mobLock) mobs.ForceBossStage2(BossMap); // the small mobs come
         Pump(500);
