@@ -47,6 +47,10 @@ public static partial class Export
         // Move off WZ (8,456), which sits floating below VrBottom=230, onto the reachable cliff at x=-630 (y~68),
         // well clear of PV00 (-438) and NPC 3003143 (-323) and free of the upper Layer-2 island (starts at x=-299).
         if (maps.ContainsKey(450002015)) Open(450001250, "PCS00", 450002015, "pt_BackToArc1", -630);
+        // RC1 (T-20261230002429): single-candidate script doors into and inside Reverse City.
+        Open(450001000, "north00", 450001002, "west00");
+        Open(450001002, "east00", 450014010, "west00");
+        Open(450014090, "east00", 450014100, "west00");
     }
 
     public static bool RunVanishingBranch(string outDir)

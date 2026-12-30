@@ -50,8 +50,27 @@ public class WorldMapDataTests
         var page = byName["WorldMap0821"];
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
-        CollectionAssert.AreEqual(new[] { "Nameless Town", "Vanishing Journey Entrance", "Lakeshore", "Lake of Oblivion", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage", "Weathered Land of Rage and Sorrow", "Weathered Land of Sorrow", "Weathered Land of Sorrow and Joy", "Weathered Land of Joy", "Mirage Cliff", "Lakeshore", "Fire Zone Cliff", "Rock Zone", "Fire Rock Zone", "Fire Zone", "Fire Spirit Zone", "Spirit Zone", "Cave Entrance", "Forked Road 1", "Western Cave Path 1", "Western Cave Path 2", "Eastern Cave Path 1", "Eastern Cave Path 2", "Forked Road 2", "Below the Cave", "Above the Cave", "Cave Depths", "Split Road of Destiny", "Arma's Hideout", "Cave's End", "Damp Falls", "Hidden Lakeshore", "Hidden Fire Zone", "Hidden Cave" }, ours.Select(n => n.Name).ToArray());
-        CollectionAssert.AreEqual(new[] { 450001000, 450001003, 450001005, 450001007, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001100, 450001105, 450001107, 450001110, 450001111, 450001112, 450001113, 450001114, 450001200, 450001210, 450001211, 450001212, 450001213, 450001214, 450001215, 450001216, 450001217, 450001218, 450001219, 450001230, 450001240, 450001250, 450001260, 450001261, 450001262 }, ours.Select(n => n.Maps.Single()).ToArray());
+        CollectionAssert.AreEqual(new[] { "Nameless Town", "Vanishing Journey Entrance", "Lakeshore", "Lake of Oblivion", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage", "Weathered Land of Rage and Sorrow", "Weathered Land of Sorrow", "Weathered Land of Sorrow and Joy", "Weathered Land of Joy", "Mirage Cliff", "Lakeshore", "Fire Zone Cliff", "Rock Zone", "Fire Rock Zone", "Fire Zone", "Fire Spirit Zone", "Spirit Zone", "Cave Entrance", "Forked Road 1", "Western Cave Path 1", "Western Cave Path 2", "Eastern Cave Path 1", "Eastern Cave Path 2", "Forked Road 2", "Below the Cave", "Above the Cave", "Cave Depths", "Split Road of Destiny", "Arma's Hideout", "Cave's End", "Damp Falls", "Hidden Lakeshore", "Hidden Fire Zone", "Hidden Cave", "Subway Station Entrance" }, ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { 450001000, 450001003, 450001005, 450001007, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001100, 450001105, 450001107, 450001110, 450001111, 450001112, 450001113, 450001114, 450001200, 450001210, 450001211, 450001212, 450001213, 450001214, 450001215, 450001216, 450001217, 450001218, 450001219, 450001230, 450001240, 450001250, 450001260, 450001261, 450001262, 450001002 }, ours.Select(n => n.Maps.Single()).ToArray());
+    }
+
+    // Reverse City entry segment (T-20261230002429): WorldMap0828 opens 450014010-120 only.
+    [TestMethod]
+    public void ArcaneRiver_ReverseCityHoldsOurMaps()
+    {
+        var data = Load();
+        var byName = data.Maps.ToDictionary(m => m.Name);
+        var link = byName["WorldMap082"].Links.Single(l => l.ToolTip == "Reverse City");
+        Assert.AreEqual("WorldMap0828", link.Target);
+        var page = byName["WorldMap0828"];
+        Assert.AreEqual("WorldMap082", page.Parent);
+        var ours = page.Nodes.Where(n => n.Ours).ToList();
+        CollectionAssert.AreEqual(
+            new[] { "Subway Tunnel Entrance", "Subway Tunnel 1", "Subway Tunnel 2", "Subway Tunnel 3", "Subway Tunnel Refuge", "Subway Tunnel 4", "Subway Tunnel 5", "Subway Tunnel 6", "Barr's Abode", "T-Boy's Research Train 1", "T-Boy's Research Train 2", "T-Boy's Research Train 3" },
+            ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { 450014010, 450014020, 450014030, 450014040, 450014050, 450014060, 450014070, 450014080, 450014090, 450014100, 450014110, 450014120 },
+            ours.Select(n => n.Maps.Single()).ToArray());
     }
 
     // The Maple World pages are the ones the file carried before the second world came.
