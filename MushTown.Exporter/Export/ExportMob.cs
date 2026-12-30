@@ -37,6 +37,7 @@ public static partial class Export
         // Arcane River plan mobs (T-20261229222811): every mob_id_counts id of the 492 plan maps
         // that is not already listed above; own art (link mobs take frames via info/link in ExportMob).
         [8641007] = ("8641007", 300), // Tranquil Erda
+        [8641008] = ("8641008", 300), // Lantern Erda (death child of 8641007)
         [8641012] = ("8641012", 300), // Arma's Follower
         [8641013] = ("8641013", 300), // Joyful Erda
         [8641014] = ("8641014", 300), // Soulful Erda

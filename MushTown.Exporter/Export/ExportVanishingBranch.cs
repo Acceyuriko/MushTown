@@ -34,6 +34,14 @@ public static partial class Export
         // bottom floor, reachable by dropping from either PI platform.
         Open(450001107, "PCS00", 450001105, "PS01", -1581);
         Open(450001107, "PCS01", 450001100, "PV00", -1260);
+        // Cave segment (T-20261230002427): single-candidate script doors from portals.csv.
+        Open(450001100, "PS00", 450001200, "PV01");
+        Open(450001210, "PS00", 450001215, "PV00");
+        Open(450001215, "PS00", 450001218, "PV00");
+        Open(450001218, "PS00", 450001219, "PV00");
+        // V2 preset: open 219's exits automatically once 230/240 join the open map list.
+        if (maps.ContainsKey(450001230)) Open(450001219, "PS00", 450001230, "PV00");
+        if (maps.ContainsKey(450001240)) Open(450001219, "PS01", 450001240, "PV00");
     }
 
     public static bool RunVanishingBranch(string outDir)

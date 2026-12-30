@@ -171,6 +171,15 @@ public sealed class SpawnSpreadTests
             [450001112] = 84, // 28 Blazing
             [450001113] = 87, // 15 Blazing + 14 Soulful
             [450001114] = 78, // 26 Soulful
+            [450001210] = 45, // 15 Tranquil WZ lives x 3 (T-20261230002427)
+            [450001211] = 45,
+            [450001212] = 45,
+            [450001213] = 45,
+            [450001214] = 45,
+            [450001215] = 45,
+            [450001216] = 45,
+            [450001217] = 45,
+            [450001218] = 45,
             [450001260] = 111, // 37 Joyful WZ lives x 3 (T-20261229222629)
             [450001261] = 87 // 29 Soulful WZ lives x 3
         };
@@ -197,8 +206,8 @@ public sealed class SpawnSpreadTests
                 Assert.AreEqual(life.Cy, SceneMath.FootholdY(ground, life.X), $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(23, mapsWithLife);
-        Assert.AreEqual(1611, total); // 537 WZ lives x 3 (Mushmom removed)
+        Assert.AreEqual(32, mapsWithLife);
+        Assert.AreEqual(2016, total); // 672 WZ lives x 3 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the
