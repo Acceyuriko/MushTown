@@ -114,6 +114,26 @@ public class WorldMapDataTests
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 
+    // Lachelein west segment (T-20261230002437): WorldMap0823 opens the 12 west
+    // segment maps plus the already-open Lucid entry 450004000.
+    [TestMethod]
+    public void ArcaneRiver_LacheleinHoldsOurMaps()
+    {
+        var data = Load();
+        var byName = data.Maps.ToDictionary(m => m.Name);
+        var link = byName["WorldMap082"].Links.Single(l => l.ToolTip == "Lachelein, the Dreaming City");
+        Assert.AreEqual("WorldMap0823", link.Target);
+        var page = byName["WorldMap0823"];
+        Assert.AreEqual("WorldMap082", page.Parent);
+        var ours = page.Nodes.Where(n => n.Ours).ToList();
+        CollectionAssert.AreEqual(
+            new[] { "Lachelein Main Street", "Hideout", "Outlaw's Street 1", "Outlaw's Street 2", "Outlaw's Street 3", "Chicken Festival 1", "Chicken Festival 2", "Chicken Festival 3", "Noisy Market", "Victory Plate Street 1", "Victory Plate Street 2", "Nightmare Clocktower", "Lachelein Canal" },
+            ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { 450003000, 450003100, 450003200, 450003210, 450003220, 450003300, 450003310, 450003320, 450003330, 450003340, 450003350, 450004000, 450003010 },
+            ours.Select(n => n.Maps.Single()).ToArray());
+    }
+
     // The Maple World pages are the ones the file carried before the second world came.
     [TestMethod]
     public void MapleWorld_KeepsItsPages()

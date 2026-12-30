@@ -204,6 +204,14 @@ public sealed class SpawnSpreadTests
             [450002018] = 90, // 30 Birdshark WZ lives x 3
             [450002019] = 28, // 28 Patriarch Crilia single-point exception (2 px platform)
             [450002020] = 90, // 30 Patriarch Birdshark WZ lives x 3
+            [450003200] = 90, // 30 Paper Bag Alley Citizen WZ lives x 3 (T-20261230002437)
+            [450003210] = 90, // 16 Paper Bag + 14 Wood Board Alley Citizen WZ lives x 3
+            [450003220] = 90, // 30 Wood Board Alley Citizen WZ lives x 3
+            [450003300] = 81, // 27 Gallina WZ lives x 3
+            [450003310] = 84, // 28 Gallus WZ lives x 3
+            [450003320] = 117, // 20 Gallina + 19 Gallus WZ lives x 3
+            [450003340] = 120, // 40 Angry Victory Plate WZ lives x 3
+            [450003350] = 120, // 40 Crooked Victory Plate WZ lives x 3
             [450014020] = 78, // 26 Erda Rat WZ lives x 3 (T-20261230002429)
             [450014030] = 78, // 13 Erda Rat + 13 Monto WZ lives x 3
             [450014040] = 78, // 26 Monto WZ lives x 3
@@ -275,8 +283,8 @@ public sealed class SpawnSpreadTests
                     Assert.AreEqual(life.Cy, fy, $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(96, mapsWithLife);
-        Assert.AreEqual(7429, total); // 2467 WZ lives x 3 + 28 single-point on 450002019 (Mushmom removed)
+        Assert.AreEqual(104, mapsWithLife);
+        Assert.AreEqual(8221, total); // 2731 WZ lives x 3 + 28 single-point on 450002019 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the

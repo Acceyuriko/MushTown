@@ -77,6 +77,29 @@ public static partial class Export
         // YY2 (T-20261230002435): skip story-map candidate 993176803; target fixed return
         // portal 450015180 west00 confirms 170 east00 -> 180 west00.
         Open(450015170, "east00", 450015180, "west00");
+        // L1 (T-20261230002437): add the missing return portal on CC1 450002021 to Lachelein
+        // Main Street (450003000 out00, picking 450002021 over 270000000). Place it on the
+        // reachable flat floor at x=120 (y=155), well clear of pt_muto (-380) and sp (-216).
+        // Open single-candidate in01 -> 3300 and in04 -> 3010; preset in02 -> 3400 for L2.
+        // Leave 450003000 in03 (L2) and 450003010 inv00 (A1) untouched.
+        var muto = maps[450002021];
+        if (!muto.Portals.Any(p => p.Pn == "toLach"))
+        {
+            muto.Portals.Add(new PortalItem
+            {
+                Pn = "toLach",
+                Pt = PortalRules.Visible,
+                X = 120,
+                Y = SceneMath.FootholdY(SceneMath.GroundBelow(muto.Footholds, 120, muto.Info.VrTop)!, 120),
+                Tm = 450003000,
+                Tn = "out00",
+                Frames = frames
+            });
+        }
+        Open(450003000, "out00", 450002021, "toLach");
+        Open(450003000, "in01", 450003300, "east00");
+        Open(450003000, "in04", 450003010, "out00");
+        if (maps.ContainsKey(450003400)) Open(450003000, "in02", 450003400, "west00");
     }
 
     public static bool RunVanishingBranch(string outDir)

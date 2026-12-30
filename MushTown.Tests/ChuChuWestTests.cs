@@ -51,7 +51,7 @@ public sealed class ChuChuWestTests
         (Torrent2, 130, new[] { ("in00", Torrent1, "out00"), ("out00", Torrent3, "in00") }, new[] { (8642010, 87) }),
         (Torrent3, 130, new[] { ("in00", Torrent2, "out00"), ("out00", BelowFalls, "in00") }, new[] { (8642010, 42), (8642011, 42) }),
         (BelowFalls, 130, new[] { ("in00", Torrent3, "out00"), ("pt_BackToArc1", DampFalls, "PCS00") }, new[] { (8642011, 84) }),
-        (MutoDescent, 0, new[] { ("pt_muto", QuietPath, "out00") }, Array.Empty<(int, int)>()),
+        (MutoDescent, 0, new[] { ("pt_muto", QuietPath, "out00"), ("toLach", 450003000, "out00") }, Array.Empty<(int, int)>()),
         (QuietPath, 0, new[] { ("in00", Village, "out02"), ("out00", MutoDescent, "pt_muto") }, Array.Empty<(int, int)>()),
         (BackSkywhale, 0, new[] { ("in00", Village, "out05"), ("out00", 450015020, "west00") }, Array.Empty<(int, int)>()),
     };
@@ -59,7 +59,7 @@ public sealed class ChuChuWestTests
     [TestMethod]
     public void WestMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [DampFalls] = LoadMap(DampFalls), [450002004] = LoadMap(450002004), [450002016] = LoadMap(450002016), [450015020] = LoadMap(450015020) };
+        var maps = new Dictionary<int, MapData> { [DampFalls] = LoadMap(DampFalls), [450002004] = LoadMap(450002004), [450002016] = LoadMap(450002016), [450003000] = LoadMap(450003000), [450015020] = LoadMap(450015020) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // V2 -> CC1 preset link now enabled.

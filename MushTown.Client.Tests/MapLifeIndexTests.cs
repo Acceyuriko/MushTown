@@ -38,8 +38,9 @@ public sealed class MapLifeIndexTests
     // (T-20261230002429, T-20261230002430, T-20261230002431), and the Chu Chu
     // west and east segment maps (T-20261230002432, T-20261230002433), and the
     // Yum Yum Island west, mid and east segment maps (T-20261230002434,
-    // T-20261230002435, T-20261230002436) are listed in the panel data with a
-    // spawn index and their mobs, so their world-map nodes open them.
+    // T-20261230002435, T-20261230002436), and the Lachelein west segment maps
+    // (T-20261230002437) are listed in the panel data with a spawn index and their
+    // mobs, so their world-map nodes open them.
     [TestMethod]
     public void SegmentMaps_AreListedWithTheirMobs()
     {
@@ -88,6 +89,14 @@ public sealed class MapLifeIndexTests
             [450002018] = new[] { 8642014 },
             [450002019] = new[] { 8642013 },
             [450002020] = new[] { 8642015 },
+            [450003200] = new[] { 8643001 },
+            [450003210] = new[] { 8643001, 8643002 },
+            [450003220] = new[] { 8643002 },
+            [450003300] = new[] { 8643003 },
+            [450003310] = new[] { 8643004 },
+            [450003320] = new[] { 8643003, 8643004 },
+            [450003340] = new[] { 8643005 },
+            [450003350] = new[] { 8643006 },
             [450014020] = new[] { 8641051 },
             [450014030] = new[] { 8641051, 8641052 },
             [450014040] = new[] { 8641052 },
