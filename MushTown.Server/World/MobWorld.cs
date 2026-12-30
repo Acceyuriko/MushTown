@@ -37,7 +37,8 @@ public sealed partial class MobWorld
 
     // One touch that landed: Mob's Uid dealt Damage to Victim. The victim's
     // client folds DEF and drains HP (death respawns at the map spawn).
-    public sealed record Hurt(int Victim, int Uid, int Mob, int Map, long Damage);
+    // Status/StatusMs: the disease a normal mob's slot carries (8643007 attack2: Stun 3 s, T-20261230002333).
+    public sealed record Hurt(int Victim, int Uid, int Mob, int Map, long Damage, PlayerStatus? Status = null, int StatusMs = 0);
 
     // One ground drop: Kind is Mesos (Amount) or Item (Id + Count). Tab is the
     // bag a taken item returns to ("" for mesos). FromX/FromY is where the icon
@@ -1587,8 +1588,8 @@ public sealed partial class MobWorld
         Events.Raise(new MobActionEvent(uid, action, facing));
     }
 
-    // A normal mob's type-0 blow that landed: the victim's client folds DEF and drains HP.
-    internal void MobHurt(Mob m, int victim, long damage) => _hurts.Add(new Hurt(victim, m.Uid, m.MobId, m.Map, damage));
+    // A normal mob's blow that landed: the victim's client folds DEF and drains HP (and takes the slot's status, if any).
+    internal void MobHurt(Mob m, int victim, long damage, PlayerStatus? status = null, int statusMs = 0) => _hurts.Add(new Hurt(victim, m.Uid, m.MobId, m.Map, damage, status, statusMs));
 
     // The picture of that action on the ground at (x, y), on every screen (T-20261222220533: the Zakum body's box and rocks). Picture only, as above.
     public void PlayAreaWarning(int uid, string action, float x, float y) => Events.Raise(new AreaWarningEvent(uid, action, x, y));

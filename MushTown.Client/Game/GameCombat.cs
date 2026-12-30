@@ -27,7 +27,9 @@ public partial class MushTownGame
     // The touch rolls the dodge first (MobTouch.DodgeChance): a dodged touch does no damage, no knockback and
     // no hit pose, but it starts the same invincible window as a hit; the word Miss rises. dodgeRoll (0..1) is the roll; the shots pass one.
     // The Zakum ground fire (T-20261222220528) comes this way too, but takes a share of the max HP: no dodge, no DEF, no Magic Guard.
-    private bool ApplyHurt(long mobAtk, int mobUid, int mobId, double? dodgeRoll = null)
+    // status: the disease of a normal mob's slot (8643007 attack2: Stun 3 s, T-20261230002333); it lands only when the blow did
+    // (a dodge, an invincible player and a death take none).
+    private bool ApplyHurt(long mobAtk, int mobUid, int mobId, double? dodgeRoll = null, PlayerStatus? status = null, int statusMs = 0)
     {
         var chara = _save?.Slots[_slot];
         if (chara == null || !_combat.Hurt.CanBeHit(_combat.Death.Dead, _combat.Fighter.Invincible)) return false; // CLI sessions have no one to hurt, a tombstone cannot be hit, and an invincible player (the second after a hit, Ethereal Form, just revived in a boss room) is not hit (so no dodge either)
@@ -58,6 +60,7 @@ public partial class MushTownGame
         if (_mobs.TryGetValue(mobUid, out var source)
             && HurtGuard.KnocksBack(100 - OwnKnockbackResistance(), _rng.Next(100)))
             _mover.Knock(HurtGuard.KnockDir(_mover.X, source.X));
+        if (status is { } st) ApplyPlayerStatus(st, overrideMs: statusMs);
         return false;
     }
 

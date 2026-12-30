@@ -562,7 +562,7 @@ public sealed class BossSpineSceneTests
         long Burn() // the HP one burn took from the full-HP player
         {
             chara.Hp = max;
-            TestGame.Call(game, "ApplyHurt", 1000L, uid, 8800117, (double?)0.0); // a roll of 0 would dodge a mob's touch
+            TestGame.Call(game, "ApplyHurt", 1000L, uid, 8800117, (double?)0.0, (PlayerStatus?)null, 0); // a roll of 0 would dodge a mob's touch
             return max - chara.Hp;
         }
 

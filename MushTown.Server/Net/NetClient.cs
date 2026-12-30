@@ -574,10 +574,10 @@ public sealed class NetClient : IDisposable
             _moveEvents.Enqueue(new MoveEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5),
                 BitConverter.ToSingle(p, 9), BitConverter.ToSingle(p, 13), p[17] != 0));
-        else if (p[0] == Net.Hurt && p.Length == 21)
+        else if (p[0] == Net.Hurt && p.Length == 26)
             _hurtEvents.Enqueue(new HurtEvent(
                 BitConverter.ToInt32(p, 1), BitConverter.ToInt32(p, 5), BitConverter.ToInt32(p, 9),
-                BitConverter.ToInt64(p, 13)));
+                BitConverter.ToInt64(p, 13), p[21] == 0 ? null : (PlayerStatus)(p[21] - 1), BitConverter.ToInt32(p, 22)));
         else if (p[0] == Net.DropSpawn && p.Length >= 52 && p.Length == 52 + p[51]) // the old 48-byte DropSpawn (no owner) is not accepted: host and joiners run one build
         {
             try

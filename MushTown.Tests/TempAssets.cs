@@ -122,6 +122,31 @@ public sealed class TempAssets : IDisposable
         AddDrops(mob, """[{"Item":2000000,"Chance":0.1,"Count":1},{"Item":2000003,"Chance":0.04,"Count":1}]""");
     }
 
+    // A ground mob with one WZ type-7 instant range attack (T-20261230002333): attack1's
+    // frame delay is the animation time, lt/rb and sp the WZ box, the rotate fields the
+    // WZ values and AttackEffects the frames the client draws and turns.
+    public void AddRotateMob(int mob, long hp, long touch = 5, int attackAfter = 300, int attackMs = 600,
+        int ltX = -200, int ltY = -100, int rbX = 20, int rbY = 20, int spX = -20, int spY = -40,
+        int rotateMinAngle = 15, int rotateMaxAngle = 30, int rotateMinDistance = 50, int attackRatio = 100,
+        long exp = 0, int level = 0)
+    {
+        File.WriteAllText(Path.Combine(Dir, "mob", $"{mob}.json"),
+            $"{{\"MobId\":{mob},\"Level\":{level},\"MaxHp\":{hp},\"Def\":0,\"Exp\":{exp},\"Touch\":{touch},\"BodyAttack\":true," +
+            "\"Speed\":40,\"Aggro\":200,\"Boss\":false," +
+            "\"Actions\":[{\"Name\":\"stand\",\"Frames\":[{\"Image\":\"\",\"Delay\":180,\"OriginX\":0,\"OriginY\":0}]}," +
+            $"{{\"Name\":\"attack1\",\"Frames\":[{{\"Image\":\"\",\"Delay\":{attackMs},\"OriginX\":0,\"OriginY\":0}}]}}]," +
+            $"\"Attacks\":[{{\"Index\":0,\"Action\":1,\"Type\":7,\"AttackRatio\":{attackRatio},\"AttackAfter\":{attackAfter}," +
+            $"\"RotateMinAngle\":{rotateMinAngle},\"RotateMaxAngle\":{rotateMaxAngle},\"RotateMinDistance\":{rotateMinDistance}," +
+            $"\"Range\":{{\"LtX\":{ltX},\"LtY\":{ltY},\"RbX\":{rbX},\"RbY\":{rbY},\"SpX\":{spX},\"SpY\":{spY}}}}}]," +
+            "\"AttackEffects\":[{\"Name\":\"attack1\",\"Frames\":[{\"Image\":\"\",\"Delay\":120,\"OriginX\":0,\"OriginY\":0}]}]}");
+        AddDrops(mob, """[{"Item":2000000,"Chance":0.1,"Count":1},{"Item":2000003,"Chance":0.04,"Count":1}]""");
+    }
+
+    // assets/mobskill.json as the server reads it (MobAttackKit.Read / MinionKit.Read's table callback).
+    public void AddMobSkills(params MobSkillData[] skills) =>
+        File.WriteAllText(Path.Combine(Dir, "mobskill.json"),
+            System.Text.Json.JsonSerializer.Serialize(new MobSkillTable { Skills = skills.ToList() }));
+
     // A boss with a rig and its bounding box, like the Zakum body: -149..128 x, -372..-8 y from the feet, on one bone which the dive (attack9) takes 400 px down
     // in 1.37 s and the coming out (skillAfter7) brings back. vertices: another box (x y pairs from the feet, y up).
     public void AddRigMob(int mob, long hp, string vertices = "-149,8,128,8,128,372,-149,372")

@@ -412,6 +412,8 @@ public sealed class MobData
     public long FixedDamage { get; set; } // WZ info/fixedDamage (e.g. Gollux reward heart 9601461)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool Invincible { get; set; } // WZ info/invincible (e.g. purified reward heart 9601463)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int SpecialDieAction { get; set; } // WZ info/specialDieAction: 1 = play the dieF action on death (T-20261230002333)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public List<int>? Revive { get; set; } // WZ info/revive/*
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -548,6 +550,12 @@ public sealed class MobAttackDef
     public bool ClearAreaWarningOnBind { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool OnlyFsm { get; set; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RotateMinAngle { get; set; } // WZ attack<action>/info/rotateMinAngle (type 7; the angle is a project rule: WZ has no algorithm)
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RotateMaxAngle { get; set; } // WZ attack<action>/info/rotateMaxAngle
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public int RotateMinDistance { get; set; } // WZ attack<action>/info/rotateMinDistance: the dead zone around sp (px)
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public MobAttackRange? Range { get; set; }
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]

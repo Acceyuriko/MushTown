@@ -44,7 +44,7 @@ internal sealed class ServerAssets : Component
             mob.Revive?.Count ?? 0, mob.Flies, mob.TouchBox, mob.BodyAttack, // how many the list names (Opachu 8800115 splits into two 8800116)
             MobBox.HasBoxes(mob, rig) ? (mob, rig) : null, mob.FixedDamage, mob.Invincible);
         _dropTables[mobId] = new DropTable(LoadDropTable(mobId)); // before the numbers are cached: a table that fails to load leaves nothing half done
-        _attacks[mobId] = MobAttackKit.Read(mob);
+        _attacks[mobId] = MobAttackKit.Read(mob, () => _mobSkills ??= LoadJson<MobSkillTable>(Path.Combine(Dir, "mobskill.json")));
         _stats[mobId] = st;
         return st;
     }

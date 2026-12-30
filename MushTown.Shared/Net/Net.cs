@@ -38,7 +38,7 @@ public static class Net
     public const int BlockPct = 1;   // the pct a non-damage SkillCast carries when it reports a blocked status (Elemental Adaptation); a plain cast sends 0
     public const byte SkillFx = 10;  // server -> client: int attacker, int skill, int map, float x, float y, byte facing, byte block (1 = a status was blocked: play the block art, not the cast), int arg (the pct of the SkillCast; Rope Lift sends its target height there)
     public const byte MobMove = 11;  // server -> client: int uid, int map, float x, float y, byte facing (10Hz, occupied maps only)
-    public const byte Hurt = 12;     // server -> client: int uid, int mob, int map, long damage (sent to the victim only, so no victim id rides along)
+    public const byte Hurt = 12;     // server -> client: int uid, int mob, int map, long damage, byte status (0 = none, enum + 1), int statusMs (26 bytes; sent to the victim only, so no victim id rides along)
     public const byte DropSpawn = 13; // server -> client: int uid, int map, float x, float y, float fromX, float fromY, int kind, int id, int count, long amount, byte fresh, byte tab, int owner, byte stateLen, stateLen bytes (the dropped piece's EquipEnhance.Encode; 0 = none), owner = -1 for a player's drop
     public const byte DropTake = 14; // server -> client: int uid, int map, int taker, int kind, int id, int count, long amount (taker 0 = expired)
     public const byte Pickup = 15;   // client -> server: int uid (the drop to grab; server checks map + reach)
@@ -1033,8 +1033,9 @@ public readonly record struct DrainEvent(int Stacks, int Owner = 0) : IWorldEven
 }
 
 // One touch that landed on us: Mob's Uid dealt Damage (pre-DEF). Sent to
-// the victim only, so no victim id rides along.
-public readonly record struct HurtEvent(int Uid, int Mob, int Map, long Damage);
+// the victim only, so no victim id rides along. Status/StatusMs: the disease
+// of a normal mob's slot (8643007 attack2: Stun 3 s, T-20261230002333).
+public readonly record struct HurtEvent(int Uid, int Mob, int Map, long Damage, PlayerStatus? Status = null, int StatusMs = 0);
 
 // One drop event: a spawn (Spawn true, Kind/Id/Count/Amount, From, and the
 // return bag Tab set; Fresh false is a map-entry snapshot) or a take (Spawn

@@ -2,11 +2,15 @@ using MushTown.Shared;
 
 namespace MushTown.Server;
 
-// A normal ground mob's WZ attacks (T-20261230002331/2332): one type-0 melee
-// slot, one type-2 shot slot, or a 0+2 pair. The lt/rb box, shot start (sp),
-// range and bullet speed come from the mob JSON; facing right mirrors them like
-// MinionKit.Seen. 8643007's second type-0 slot (disease 123) belongs to X5.
-internal enum MobAttackKind { Melee, Ball }
+// A normal ground mob's WZ attacks (T-20261230002331/2332/2333): one type-0
+// melee slot, one type-2 shot slot, one type-7 instant range slot, or a 0+0 /
+// 0+2 pair. The lt/rb box, shot start (sp), range and bullet speed come from the
+// mob JSON; facing right mirrors them like MinionKit.Seen. X5: type 7 is a
+// project rule (WZ has no angle algorithm): the mirrored range box meets the
+// player's box AND his box centre is at least rotateMinDistance from sp; its
+// rotate angles only turn the client's effect. 8643007's second type-0 slot
+// (disease 123 level 4 = Stun 3 s) is read through the MobSkill table.
+internal enum MobAttackKind { Melee, Ball, Rotate }
 
 internal sealed record MobAttackMove(
     MobAttackKind Kind,
@@ -22,7 +26,10 @@ internal sealed record MobAttackMove(
     int SpX,
     int SpY,
     int Range,
-    int BulletSpeed)
+    int BulletSpeed,
+    int RotateMinDistance = 0,
+    PlayerStatus? Status = null,
+    int StatusMs = 0)
 {
     // WZ gives a type-2 shot no hit box. The shot is a horizontal swept segment at
     // its start height with this band: the tallest normal sp (-118, 8641002) still
@@ -32,32 +39,53 @@ internal sealed record MobAttackMove(
 
     public bool Reaches(float mobX, float mobY, CharaBox who, bool facingRight)
     {
-        if (Kind == MobAttackKind.Melee)
-            return MinionKit.Seen(who, mobX, mobY, facingRight).Meets(LtX, LtY, RbX, RbY);
-        float spX = facingRight ? -SpX : SpX;
-        float startX = mobX + spX;
-        float endX = startX + (facingRight ? Range : -Range);
-        float y = mobY + SpY;
-        return who.Left <= Math.Max(startX, endX) + BallHalfWidth
-            && who.Right >= Math.Min(startX, endX) - BallHalfWidth
-            && who.Top <= y + BallHalfHeight && who.Bottom >= y - BallHalfHeight;
+        if (Kind == MobAttackKind.Ball)
+        {
+            float spX = facingRight ? -SpX : SpX;
+            float startX = mobX + spX;
+            float endX = startX + (facingRight ? Range : -Range);
+            float y = mobY + SpY;
+            return who.Left <= Math.Max(startX, endX) + BallHalfWidth
+                && who.Right >= Math.Min(startX, endX) - BallHalfWidth
+                && who.Top <= y + BallHalfHeight && who.Bottom >= y - BallHalfHeight;
+        }
+        var seen = MinionKit.Seen(who, mobX, mobY, facingRight);
+        if (!seen.Meets(LtX, LtY, RbX, RbY)) return false;
+        if (Kind == MobAttackKind.Melee) return true;
+        // Type 7: the dead zone around the WZ launch point sp (project rule).
+        float dx = (seen.Left + seen.Right) / 2f - SpX, dy = (seen.Top + seen.Bottom) / 2f - SpY;
+        return dx * dx + dy * dy >= (float)RotateMinDistance * RotateMinDistance;
     }
 }
 
 internal sealed record MobAttackKit(IReadOnlyList<MobAttackMove> Moves)
 {
-    public static MobAttackKit? Read(MobData mob)
+    public const int StunDisease = 123; // 8643007's second slot: MobSkill 123 level 4 (Stun, time 3 s, prop 100)
+    public const int StunDiseaseLevel = 4;
+
+    // table: assets/mobskill.json, read only when a slot carries the Stun disease.
+    public static MobAttackKit? Read(MobData mob, Func<MobSkillTable>? table = null)
     {
-        // Only a normal ground mob with one slot or the 0+2 pair is this ticket's
-        // set: bosses, flyers, other multi-slot mobs (type 2/7, 8643007's 0+0 and
-        // disease) and mobs without the WZ data keep their current behavior.
+        // Only a normal ground mob with one slot or the 0+0 / 0+2 pair is this
+        // set: bosses, flyers, other multi-slot mobs and mobs without the WZ data
+        // keep their current behavior. A type-7 slot only stands alone.
         if (mob.Boss || mob.Flies || mob.Touch <= 0) return null;
         if (mob.Attacks is not { Count: > 0 } attacks || attacks.Count > 2) return null;
-        if (attacks.Count == 2 && (attacks[0].Type != 0 || attacks[1].Type != 2)) return null;
+        if (attacks.Count == 2 && (attacks[0].Type != 0 || attacks[1].Type is not (0 or 2))) return null;
         var moves = new List<MobAttackMove>(attacks.Count);
         foreach (var attack in attacks)
         {
-            if (attack.Disease != 0 || !string.IsNullOrEmpty(attack.ElemAttr)) return null; // X5
+            if (!string.IsNullOrEmpty(attack.ElemAttr)) return null; // a mob's attack element is not supported
+            PlayerStatus? status = null;
+            int statusMs = 0;
+            if (attack.Disease != 0)
+            {
+                if (attack.Disease != StunDisease || attack.Level != StunDiseaseLevel) return null;
+                var skill = table?.Invoke().Find(StunDisease, StunDiseaseLevel);
+                if (skill is not { Time: > 0 }) return null; // no MobSkill 123/4 in the table: the kit is not read
+                status = PlayerStatus.Stun;
+                statusMs = skill.Time * 1000;
+            }
             if (attack.AttackRatio <= 0 || attack.AttackAfter <= 0) return null;
             string action = $"attack{attack.Action}";
             var frames = mob.Actions.FirstOrDefault(a => a.Name == action)?.Frames;
@@ -68,14 +96,22 @@ internal sealed record MobAttackKit(IReadOnlyList<MobAttackMove> Moves)
             {
                 if (attack.Range is not { } range || range.LtX is not { } ltX || range.LtY is not { } ltY || range.RbX is not { } rbX || range.RbY is not { } rbY) return null;
                 if (ltX == 0 && ltY == 0 && rbX == 0 && rbY == 0) return null; // WZ empty placeholder, not a hit area
-                moves.Add(new(MobAttackKind.Melee, action, duration, attack.AttackAfter, attack.Cooltime, attack.AttackRatio, ltX, ltY, rbX, rbY, 0, 0, 0, 0));
+                moves.Add(new(MobAttackKind.Melee, action, duration, attack.AttackAfter, attack.Cooltime, attack.AttackRatio, ltX, ltY, rbX, rbY, 0, 0, 0, 0, 0, status, statusMs));
             }
             else if (attack.Type == 2)
             {
                 if (attack.Range is not { } range || range.SpX is not { } spX || range.SpY is not { } spY || range.R <= 0 || attack.BulletSpeed <= 0) return null;
                 var balls = mob.AttackBalls?.FirstOrDefault(b => b.Name == action)?.Frames;
                 if (balls is not { Count: > 0 }) return null; // the client draws mobball/<mobId>/<action>; a missing ball would throw there
-                moves.Add(new(MobAttackKind.Ball, action, duration, attack.AttackAfter, attack.Cooltime, attack.AttackRatio, 0, 0, 0, 0, spX, spY, range.R, attack.BulletSpeed));
+                moves.Add(new(MobAttackKind.Ball, action, duration, attack.AttackAfter, attack.Cooltime, attack.AttackRatio, 0, 0, 0, 0, spX, spY, range.R, attack.BulletSpeed, 0, status, statusMs));
+            }
+            else if (attack.Type == 7)
+            {
+                if (attack.Range is not { } range || range.LtX is not { } ltX || range.LtY is not { } ltY || range.RbX is not { } rbX || range.RbY is not { } rbY || range.SpX is not { } spX || range.SpY is not { } spY) return null;
+                if (ltX == 0 && ltY == 0 && rbX == 0 && rbY == 0) return null; // WZ empty placeholder, not a hit area
+                if (attack.RotateMinAngle <= 0 || attack.RotateMaxAngle < attack.RotateMinAngle || attack.RotateMinDistance < 0) return null;
+                if (mob.AttackEffects?.FirstOrDefault(e => e.Name == action)?.Frames is not { Count: > 0 }) return null; // the client draws it
+                moves.Add(new(MobAttackKind.Rotate, action, duration, attack.AttackAfter, attack.Cooltime, attack.AttackRatio, ltX, ltY, rbX, rbY, spX, spY, 0, 0, attack.RotateMinDistance, status, statusMs));
             }
             else return null;
         }
@@ -176,7 +212,7 @@ internal sealed class MobAttackBrain : SimComponent
         {
             if (p.map != Mob.Map || World.Players.IsDead(p.id)) continue;
             if (!move.Reaches(Mob.X, Mob.Y, World.BoxOf(p.id, p.x, p.y), Mob.FacingRight)) continue;
-            World.MobHurt(Mob, p.id, damage);
+            World.MobHurt(Mob, p.id, damage, move.Status, move.StatusMs);
         }
     }
 }

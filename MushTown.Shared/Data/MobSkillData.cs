@@ -3,7 +3,8 @@ using System.Text.Json.Serialization;
 namespace MushTown.Shared;
 
 // Exported MobSkill table (assets/mobskill.json): only the skill/level pairs
-// referenced by exported Boss/Zakum mobs (and their affectedOtherSkill chain).
+// referenced by exported Boss/Zakum mobs (and their affectedOtherSkill chain),
+// plus the normal mob 8643007's Stun disease 123 level 4 (T-20261230002333).
 // Effect/affected/hit canvas frame lists are omitted; values stay raw WZ.
 public sealed class MobSkillTable
 {

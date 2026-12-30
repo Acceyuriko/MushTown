@@ -47,6 +47,10 @@ using MushTown.Exporter;
 //             from the linked image. Rerun the full `export` for the linked mobs outside the arcane plan.
 //   export  - T-20261230002332: normal type-2 shots export bulletSpeed (300 when WZ omits it) and the server fires them.
 //             Rerun the full `export` for every type-2 mob JSON.
+//   export  - T-20261230002333: normal type-7 attacks export rotateMinAngle/rotateMaxAngle/rotateMinDistance (project rule: WZ has no
+//             algorithm; the server judges the mirrored range box with the sp dead zone, the client turns the effect downwards); every
+//             mob with meta exports info/specialDieAction (the client plays dieF on death); ExportMobSkills also exports 8643007's
+//             disease 123/4 (Stun 3 s). Run the full export.
 //   gollux (or export) - T-20261223102910 exports Gollux accessory sets 315..318 (assets/set/315..318.json) and populates SetId on the 16 Gollux accessory item defs (including flat incMHP/incMMP and display-only Freeze 10241).
 //   gollux (or export) - adds Lucia's shop currency icon (item/4310288_shop.png) from info/iconShop.
 //   gollux (or export) - Hellux 3-core update adds reward heart 9601462 and overrides 9390600..602 HP to 350B/350B/70B (9601461 retained).

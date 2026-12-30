@@ -937,7 +937,7 @@ public partial class MushTownGame
             foreach (var z in _effects.Zones) TreeUpdate.UpdateObject(z.Owner, ms / 1000f);
             foreach (var s in _effects.Summons) TreeUpdate.UpdateObject(s.Owner, ms / 1000f);
             foreach (var h in _effects.Haze) TreeUpdate.UpdateObject(h.Owner, ms / 1000f);
-            foreach (var m in _mobs.Values) if (!m.Bound && (m.Action == "hit1" || m.Action == "die1") && !m.Owner.Dead) m.Update(ms / 1000f); // a flinch returns to idle and a death plays: nothing else in a shot advances the mob art (a bound mob's aura is advanced in ShotTick)
+            foreach (var m in _mobs.Values) if (!m.Bound && (m.Action == "hit1" || m.Action is "die1" or "dieF") && !m.Owner.Dead) m.Update(ms / 1000f); // a flinch returns to idle and a death plays: nothing else in a shot advances the mob art (a bound mob's aura is advanced in ShotTick)
             _effects.SpawnImpacts(); // a ball that arrived explodes (before the sweep takes it away), as in the game
             MobArt.CollectDead(_mobs, _world, _markStacks, _mobDots); // a finished death drops the body, like the live tree does
             PoolSweep.CollectDead(_numbers, _world, _numberPool);
@@ -1097,6 +1097,9 @@ public partial class MushTownGame
         {
             StepHazardsAndDebuffs(100f, allowInput: false);
             ShotTick(100);
+            // A normal mob's attack effect (AttackEffects, e.g. the type-7 turn) waits its EffectAfter and plays its frames: nothing else in a shot steps it.
+            foreach (var a in _areaWarnings) a.Update(0.1f);
+            CollectDeadAreaWarnings();
         }
     }
 
@@ -1359,7 +1362,7 @@ public partial class MushTownGame
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
         if (_shot.WorldHurts) // --worldhurts: the world's hurts land (the dodge roll is fixed at 1, like --hurt)
             foreach (var h in ev.Hurts)
-                if (ApplyHurt(h.Damage, h.Uid, h.Mob, 1.0))
+                if (ApplyHurt(h.Damage, h.Uid, h.Mob, 1.0, h.Status, h.StatusMs))
                     break;
         // The shot runs the world: its poses advance too (a normal mob's attack1
         // and its effect frames show after --aiticks); a bound mob stays frozen.

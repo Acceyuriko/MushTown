@@ -409,18 +409,28 @@ public class MobBallTests
         Assert.IsNull(MobAttackKit.Read(mob), "missing AttackBalls rejects the kit");
     }
 
-    // X5 shapes: the real 8643007 has a melee second slot (not 0+2) and a
-    // disease, so Read leaves it to X5.
+    // X5: the real 8643007 is a 0+0 pair; its second slot's disease 123 level 4
+    // is the Stun MobSkill (time 3 s), read from the MobSkill table.
     [TestMethod]
-    public void Read_8643007_ReturnsNull()
+    public void Read_8643007_ReadsTheDualMeleeWithStunSlot()
     {
         using var assets = new TempAssets();
         File.Copy(Path.Combine(Root, "assets", "mob", "8643007.json"), Path.Combine(assets.Dir, "mob", "8643007.json"));
         var mob = JsonSerializer.Deserialize<MobData>(File.ReadAllText(Path.Combine(assets.Dir, "mob", "8643007.json")))!;
         Assert.AreEqual(2, mob.Attacks!.Count, "8643007 has two slots");
+        Assert.AreEqual(0, mob.Attacks[0].Type, "the first slot is a melee slot");
         Assert.AreEqual(0, mob.Attacks[1].Type, "the second slot is a melee slot, not 0+2");
-        Assert.AreNotEqual(0, mob.Attacks[1].Disease, "and it carries a disease");
-        Assert.IsNull(MobAttackKit.Read(mob), "the 8643007 shape is not read");
+        Assert.AreEqual(123, mob.Attacks[1].Disease, "and it carries disease 123");
+        Assert.AreEqual(4, mob.Attacks[1].Level, "at level 4");
+        Assert.IsNull(MobAttackKit.Read(mob), "without the MobSkill table the disease slot is not read");
+        var table = new MobSkillTable { Skills = { new MobSkillData { SkillId = 123, Level = 4, Time = 3, Prop = 100 } } };
+        var kit = MobAttackKit.Read(mob, () => table);
+        Assert.IsNotNull(kit, "the 8643007 shape reads with its table");
+        Assert.AreEqual(2, kit!.Moves.Count);
+        Assert.IsTrue(kit.Moves.All(m => m.Kind == MobAttackKind.Melee), "both slots are melee");
+        Assert.IsNull(kit.Moves[0].Status, "attack1 carries no disease");
+        Assert.AreEqual(PlayerStatus.Stun, kit.Moves[1].Status, "attack2 stuns");
+        Assert.AreEqual(3000, kit.Moves[1].StatusMs, "attack2 stuns for 3 s");
     }
 
     // The other rejected shapes: a 2+0 pair, a disease slot and an elemental slot.
@@ -437,9 +447,16 @@ public class MobBallTests
         swapped.Attacks[1].Type = 0;
         Assert.IsNull(MobAttackKit.Read(swapped), "a 2+0 pair is rejected");
 
+        // The table carries 123/4: an illegal disease on the mob must be rejected on its own, not just read as "no table".
+        var table = new MobSkillTable { Skills = { new MobSkillData { SkillId = 123, Level = 4, Time = 3, Prop = 100 } } };
         var diseased = JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
-        diseased.Attacks![0].Disease = 123;
-        Assert.IsNull(MobAttackKit.Read(diseased), "a disease slot is rejected");
+        diseased.Attacks![0].Disease = 122;
+        Assert.IsNull(MobAttackKit.Read(diseased, () => table), "a disease slot other than 123/4 is rejected even with the 123/4 table");
+
+        var wrongLevel = JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
+        wrongLevel.Attacks![0].Disease = 123;
+        wrongLevel.Attacks[0].Level = 3;
+        Assert.IsNull(MobAttackKit.Read(wrongLevel, () => table), "disease 123 at another level is rejected even with the 123/4 table");
 
         var elemental = JsonSerializer.Deserialize<MobData>(File.ReadAllText(path))!;
         elemental.Attacks![1].ElemAttr = "F2I3";

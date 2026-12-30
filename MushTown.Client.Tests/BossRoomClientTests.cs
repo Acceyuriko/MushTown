@@ -291,7 +291,7 @@ public sealed class BossRoomClientTests
         long hp = game.Chara.Hp;
         TestGame.Call(game, "ApplyFixedHurt", new FixedHurtEvent(Battle, 100)); // an arm slam
         Assert.AreEqual(hp, game.Chara.Hp);
-        Assert.AreEqual(false, TestGame.Call(game, "ApplyHurt", 100000L, 1, 8800102, (double?)null)); // a touch
+        Assert.AreEqual(false, TestGame.Call(game, "ApplyHurt", 100000L, 1, 8800102, (double?)null, (PlayerStatus?)null, 0)); // a touch
         Assert.AreEqual(hp, game.Chara.Hp);
     }
 

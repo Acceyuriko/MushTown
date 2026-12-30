@@ -189,6 +189,10 @@ public static partial class Export
 
     public const int ZakumBodyId = 8800102; // the one Zakum mob with area warnings and the unnamed landing animation (ExportBossSpine)
 
+    // Normal mobs whose MobSkill entries every boss MobSkills export must also carry (T-20261230002333):
+    // 8643007's Stun disease 123 level 4 (time 3 s, prop 100). Each MobSkills export rewrites the whole table.
+    public static readonly int[] ExtraMobSkillIds = { 8643007 };
+
     // Chaos Zakum Spine mobs (body + 8 arms), shared by RunZakum and Export.Run.
     public static readonly int[] ZakumSpineIds =
     {
@@ -536,6 +540,10 @@ public static partial class Export
         data.FixedBodyAttackDamageR = Int(info, "fixedBodyAttackDamageR", 0);
         data.FixedDamage = Long(info, "fixedDamage", 0);
         data.Invincible = Flag(info, "invincible");
+        data.SpecialDieAction = Int(info, "specialDieAction", 0);
+        // A linked mob inherits info fields from the image its info/link names (8645040 links 8645011 and has no own specialDieAction).
+        if (data.SpecialDieAction == 0 && info.Nodes["link"] != null && img.Nodes["info"] is { } linkedInfo)
+            data.SpecialDieAction = Int(linkedInfo, "specialDieAction", 0);
 
         if (info.Nodes["revive"] is { } reviveNode)
         {
@@ -621,6 +629,9 @@ public static partial class Export
                         def.RandDelayAttack = Int(aInfo, "randDelayAttack", 0);
                         def.ClearAreaWarningOnBind = def.ClearAreaWarningOnBind || Flag(aInfo, "clearAreaWarningOnBind");
                         def.OnlyFsm = Flag(aInfo, "onlyFsm");
+                        def.RotateMinAngle = Int(aInfo, "rotateMinAngle", 0);
+                        def.RotateMaxAngle = Int(aInfo, "rotateMaxAngle", 0);
+                        def.RotateMinDistance = Int(aInfo, "rotateMinDistance", 0);
                         if (aInfo.Nodes["range"] is { } rNode)
                         {
                             var lt = Vec(rNode, "lt");

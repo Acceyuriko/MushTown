@@ -21,6 +21,8 @@ public sealed partial class MobWorld
         public float Remaining; // px of the WZ r left
         public float Speed;
         public long Damage;
+        public PlayerStatus? Status;
+        public int StatusMs;
     }
 
     private readonly List<MobBall> _mobBalls = new();
@@ -43,6 +45,8 @@ public sealed partial class MobWorld
             Remaining = move.Range,
             Speed = move.BulletSpeed,
             Damage = mob.Touch * move.AttackRatio / 100,
+            Status = move.Status,
+            StatusMs = move.StatusMs,
         };
         _mobBalls.Add(ball);
         Events.Raise(new HazardSpawnEvent(
@@ -67,7 +71,7 @@ public sealed partial class MobWorld
                 var who = BoxOf(p.id, p.x, p.y);
                 if (who.Right < left || who.Left > right) continue;
                 if (who.Bottom < ball.Y - MobAttackMove.BallHalfHeight || who.Top > ball.Y + MobAttackMove.BallHalfHeight) continue;
-                _hurts.Add(new Hurt(p.id, ball.MobUid, ball.MobId, ball.Map, ball.Damage));
+                _hurts.Add(new Hurt(p.id, ball.MobUid, ball.MobId, ball.Map, ball.Damage, ball.Status, ball.StatusMs));
                 hit = true;
                 break; // one victim: the shot is gone
             }

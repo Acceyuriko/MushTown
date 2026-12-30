@@ -70,7 +70,7 @@ public static partial class Export
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
         var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
-        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds), outDir)
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(ExtraMobSkillIds), outDir)
             && ExportCraEffects(baseRoot, outDir, saved)
             && ExportCraItems(baseRoot, str, outDir, saved)
             && ExportSets(etc, item, str, chara, outDir)
@@ -112,7 +112,7 @@ public static partial class Export
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
         var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
-        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir)
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds).Concat(ExtraMobSkillIds), outDir)
             && ExportCygnusEffects(baseRoot, outDir, saved)
             && ExportCygnusItems(baseRoot, str, outDir, saved)
             && ExportSets(etc, item, str, chara, outDir)
@@ -274,7 +274,7 @@ public static partial class Export
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
         var chara = WzRoot.LoadCategory(ExporterPaths.DataDir, "Character");
         var item = WzRoot.LoadCategory(ExporterPaths.DataDir, "Item");
-        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds), outDir)
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(ExtraMobSkillIds), outDir)
             && ExportGolluxSkillArt(baseRoot, outDir, saved)
             && ExportGolluxItems(baseRoot, str, outDir, saved)
             && ExportSets(etc, item, str, chara, outDir)
@@ -297,7 +297,7 @@ public static partial class Export
             if (!ExportBossSpine(baseRoot, str, mobId, outDir, ui)) return false;
         foreach (int mobId in ZakumMobIds)
             if (!ExportMob(baseRoot, str, mobId, outDir, saved, includeMeta: true, ui: ui)) return false;
-        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds), outDir) && ExportPlayerStatus(baseRoot, outDir);
+        return ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(ExtraMobSkillIds), outDir) && ExportPlayerStatus(baseRoot, outDir);
     }
 
     // The six Arcane Symbols only (T-20261114000523): assets/item/1712001..6.json + icons, no other step.
@@ -516,7 +516,8 @@ public static partial class Export
                 return;
             }
         }
-        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportCygnusEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
+        // 8643007 (T-20261230002333): its second slot's disease 123 level 4 is the Stun MobSkill (time 3 s, prop 100).
+        if (!ExportMobSkills(baseRoot, ZakumSpineIds.Concat(ZakumMobIds).Concat(GolluxMobIds).Concat(CraMobIds).Concat(CygnusMobIds).Concat(ExtraMobSkillIds), outDir) || !ExportPlayerStatus(baseRoot, outDir) || !ExportGolluxSkillArt(baseRoot, outDir, saved) || !ExportCraEffects(baseRoot, outDir, saved) || !ExportCygnusEffects(baseRoot, outDir, saved) || !ExportUserEffects(baseRoot, outDir, saved))
         {
             Environment.ExitCode = 1;
             return;

@@ -175,6 +175,8 @@ public sealed partial class GameServer : IDisposable
                     w.Write(h.Mob);
                     w.Write(h.Map);
                     w.Write(h.Damage);
+                    w.Write((byte)(h.Status is { } status ? (int)status + 1 : 0));
+                    w.Write(h.StatusMs);
                 }));
         foreach (var s in ev.Spawns)
             ToWorld(world, MobSpawnFrame(s));

@@ -154,7 +154,7 @@ public partial class MushTownGame
         ApplyWorldFx(_mapSession.Local); // a ball that landed now may have started Ignite's wall
         foreach (var mv in ev.Moves) ApplyMove(mv.Uid, mv.X, mv.Y, mv.FacingRight);
         foreach (var h in ev.Hurts)
-            if (ApplyHurt(h.Damage, h.Uid, h.Mob))
+            if (ApplyHurt(h.Damage, h.Uid, h.Mob, status: h.Status, statusMs: h.StatusMs))
                 break;
         ApplySpawns(ev.Spawns);
         foreach (var t in ev.Takes)

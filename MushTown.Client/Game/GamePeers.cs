@@ -171,7 +171,7 @@ public partial class MushTownGame
             while (_network.TryTakeHurt(out var h))
             {
                 if (h.Map != _mapSession.Id) continue; // another map's touch: not ours (we moved since)
-                if (!ApplyHurt(h.Damage, h.Uid, h.Mob)) continue;
+                if (!ApplyHurt(h.Damage, h.Uid, h.Mob, status: h.Status, statusMs: h.StatusMs)) continue;
                 while (_network.TryTakeHurt(out _)) { } // died: drop touches judged at the corpse
                 break;
             }

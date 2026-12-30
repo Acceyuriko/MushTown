@@ -275,7 +275,7 @@ public sealed class MobArt : Component
         {
             Spine.Update(dt);
             if (!Spine.Ended) return;
-            if (Action == "die1") { Owner.Dead = true; return; }
+            if (Action is "die1" or "dieF") { Owner.Dead = true; return; }
             // The Zakum body has jumped up, or dug down (T-20261222220533): the animation ends with nothing to see, and it stays so until it is told to land or come out.
             // A Zakum arm that has reached out stays there until it is told to hold or to come back (T-20261222220539).
             if (MobPose.StaysAtEnd(Spine.AnimationName)) return;
@@ -287,7 +287,7 @@ public sealed class MobArt : Component
         {
             Timer -= Frames[Frame].Delay;
             if (++Frame < Frames.Count) continue;
-            if (Action == "die1") { Owner.Dead = true; return; }
+            if (Action is "die1" or "dieF") { Owner.Dead = true; return; }
             if (PapulatusData.IsAlarmCast(Mob, Action))
             {
                 Frame = PapulatusData.AlarmRepeatFrame; // the server ends the cast with skill4/6
@@ -467,6 +467,27 @@ public sealed class AreaWarningArt : Component
     public bool FadesLast; // only the last frame does (the Boogie's power-up)
     public bool FacingRight; // mirrored horizontally around X when true (Gollux hand effects)
     public float WaitMs; // optional WZ effectAfter delay before frame 0 shows
+    public float RotateFromDeg; // type-7 attack effect (T-20261230002333): the frame's origin turns from this angle ...
+    public float RotateToDeg; // ... to this one, over the whole play (0 + 0: no turn)
+
+    // The turn at this moment: the angle at the elapsed time of the play, 0 outside a type-7 attack.
+    public float AngleDeg()
+    {
+        if (RotateFromDeg == 0f && RotateToDeg == 0f) return 0f;
+        float total = 0f, before = 0f;
+        for (int i = 0; i < Frames.Count; i++)
+        {
+            total += Frames[i].Delay;
+            if (i < Frame) before += Frames[i].Delay;
+        }
+        float t = total <= 0f ? 0f : Math.Clamp((before + Timer) / total, 0f, 1f);
+        return RotateFromDeg + (RotateToDeg - RotateFromDeg) * t;
+    }
+
+    // The origin a frame is drawn around: its WZ origin, mirrored around the picture when the picture faces right (MonoGame's flip
+    // turns the texture only, not the anchor). The type-7 turn uses it so the frame turns around its WZ origin on both sides.
+    public (float X, float Y) DrawOrigin(MobFrame frame, int width) =>
+        (FacingRight ? width - frame.OriginX : frame.OriginX, frame.OriginY);
 
     public override void Update(float dt)
     {

@@ -781,7 +781,7 @@ public partial class MushTownGame
                     RemoveAreaWarnings(a => a.Uid == uid);
                 }
                 if (hpLeft == 0)
-                    m.SetAction("die1");
+                    m.SetAction(m.Data.SpecialDieAction == 1 && m.Data.Actions.Any(a => a.Name == "dieF" && a.Frames.Count > 0) ? "dieF" : "die1");
                 else if (m.Spine != null || (!m.Data.Boss && m.Action is not ("attack1" or "skill1"))) // non-Spine bosses flinch only on bind/death
                     m.SetAction("hit1");
                 if (hpLeft == 0) PlaySfx(m.Mob == PrincessNoData.BossMob ? "pno_die" : PinkBeanData.DieSfxKey(m.Mob) ?? SoundKey.MobDie(m.Mob, m.Data.Boss)); // the mob's own cry, however it died
@@ -927,6 +927,8 @@ public partial class MushTownGame
                 Uid = e.Uid,
                 FacingRight = m.FacingRight,
                 WaitMs = atk?.EffectAfter ?? 0,
+                RotateFromDeg = atk?.Type == 7 ? atk.RotateMinAngle : 0,
+                RotateToDeg = atk?.Type == 7 ? atk.RotateMaxAngle : 0,
             }));
             _world.AddChild(o);
         }
@@ -979,6 +981,19 @@ public partial class MushTownGame
         var frame = a.Frames[a.Frame];
         var (x, y) = a.Place;
         var tint = a.FadesOut || a.FadesLast && a.Frame == a.Frames.Count - 1 ? Color.White * Math.Clamp(1f - a.Timer / frame.Delay, 0f, 1f) : Color.White;
+        float deg = a.AngleDeg();
+        if (deg != 0f)
+        {
+            // Type 7 (T-20261230002333): the frame turns around its WZ origin (mirrored for the right-facing picture) from RotateFromDeg
+            // to RotateToDeg, downwards whatever the facing (a positive angle turns clockwise on screen; the mirrored right-facing
+            // picture turns the other way).
+            if (!_textures.TryGet(frame.Image, out var turned)) return;
+            var (ox, oy) = a.DrawOrigin(frame, turned.Width);
+            _spriteBatch.Draw(turned, new Vector2((int)Math.Floor(x) - _camera.X, (int)Math.Floor(y) - _camera.Y), null, tint,
+                MathHelper.ToRadians(a.FacingRight ? deg : -deg), new Vector2(ox, oy), 1f,
+                a.FacingRight ? SpriteEffects.FlipHorizontally : SpriteEffects.None, 0f);
+            return;
+        }
         int drawX = a.FacingRight && _textures.TryGet(frame.Image, out var tex)
             ? SceneMath.FlipDrawX((int)Math.Floor(x), -frame.OriginX, tex.Width)
             : (int)Math.Floor(x) - frame.OriginX;
