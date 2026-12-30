@@ -84,7 +84,7 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var arcaneMaps = ListIds("arcane-maps");
         Assert.IsTrue(arcaneMaps.All(id => !open.Contains(id)), "an arcane raw map is in the open list");
-        Assert.AreEqual(376, arcaneMaps.Length);
+        Assert.AreEqual(369, arcaneMaps.Length);
         // Both lists stay strictly ascending: the mob loop relies on it.
         foreach (var (ids, name) in new[] { (arcaneMaps, "arcane-maps"), (ListIds("arcane-mobs"), "arcane-mobs") })
             for (int i = 1; i < ids.Length; i++)
@@ -161,7 +161,8 @@ public sealed class ArcaneRiverExportTests
                      .Concat(new[] { 450014140, 450014150, 450014160, 450014170, 450014180, 450014190, 450014300, 450014310 })
                      .Concat(new[] { 450014210, 450014220, 450014230, 450014320 })
                      .Concat(new[] { 450015020, 450015030, 450015040, 450015050, 450015070, 450015080, 450015090, 450015100, 450015110, 450015120, 450015130, 450015140 })
-                     .Concat(new[] { 450015150, 450015160, 450015180, 450015190, 450015200, 450015210, 450015220, 450015230 }))
+                     .Concat(new[] { 450015150, 450015160, 450015180, 450015190, 450015200, 450015210, 450015220, 450015230 })
+                     .Concat(new[] { 450015240, 450015250, 450015260, 450015270, 450015280, 450015290, 450015300 }))
         {
             Assert.IsTrue(open.Contains(id));
             var map = LoadMap(id);
@@ -279,12 +280,8 @@ public sealed class ArcaneRiverExportTests
                     continue;
                 }
                 bool lands = target.Portals.Any(q => q.Pn == p.Tn);
-                // Limina has one missing landing (450012310 west00 -> est00 typo);
-                // YY3 raw maps wait for YY3 to keep east01/east00 on YY1/YY2.
-                bool known = (mapId, p.Pn) is (450012310, "west00")
-                    or (450015240, "west00")
-                    or (450015280, "west00")
-                    or (450015290, "west00");
+                // Limina has one missing landing (450012310 west00 -> est00 typo).
+                bool known = (mapId, p.Pn) is (450012310, "west00");
                 Assert.IsTrue(lands || known, $"map {mapId} door {p.Pn} -> {p.Tm}/{p.Tn} has no landing portal");
             }
         }

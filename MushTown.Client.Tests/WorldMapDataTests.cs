@@ -94,8 +94,8 @@ public class WorldMapDataTests
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 
-    // Yum Yum Island west and mid segments (T-20261230002434, T-20261230002435):
-    // WorldMap0829 opens 450015020-230.
+    // Yum Yum Island west, mid and east segments (T-20261230002434, T-20261230002435,
+    // T-20261230002436): WorldMap0829 opens all 29 Yum Yum Island maps (450015020-300).
     [TestMethod]
     public void ArcaneRiver_YumYumIslandHoldsOurMaps()
     {
@@ -107,10 +107,10 @@ public class WorldMapDataTests
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
         CollectionAssert.AreEqual(
-            new[] { "Yum Yum Island Entrance", "Mushbud Forest 1", "Mushbud Forest 2", "Mushbud Forest 3", "Yum Yum Village", "Mushbud Forest 4", "Mushbud Forest 5", "Mushbud Forest 6", "Illiard Field Entrance", "Illiard Field 1", "Illiard Field 2", "Illiard Field 3", "Somewhere in Illiard Field", "Illiard Field 4", "Illiard Field 5", "Illiard Field 6", "Illiard Field Edge", "Fungos Forest Entrance", "Fungos Forest 1", "Fungos Forest 2", "Fungos Forest 3", "Somewhere in Fungos Forest" },
+            new[] { "Yum Yum Island Entrance", "Mushbud Forest 1", "Mushbud Forest 2", "Mushbud Forest 3", "Yum Yum Village", "Mushbud Forest 4", "Mushbud Forest 5", "Mushbud Forest 6", "Illiard Field Entrance", "Illiard Field 1", "Illiard Field 2", "Illiard Field 3", "Somewhere in Illiard Field", "Illiard Field 4", "Illiard Field 5", "Illiard Field 6", "Illiard Field Edge", "Fungos Forest Entrance", "Fungos Forest 1", "Fungos Forest 2", "Fungos Forest 3", "Somewhere in Fungos Forest", "Fungos Forest 4", "Fungos Forest 5", "Fungos Forest 6", "Fungos Forest Edge", "Hidden Mushbud Forest", "Hidden Illiard Field", "Hidden Fungos Forest" },
             ours.Select(n => n.Name).ToArray());
         CollectionAssert.AreEqual(
-            new[] { 450015020, 450015030, 450015040, 450015050, 450015060, 450015070, 450015080, 450015090, 450015100, 450015110, 450015120, 450015130, 450015140, 450015150, 450015160, 450015170, 450015180, 450015190, 450015200, 450015210, 450015220, 450015230 },
+            new[] { 450015020, 450015030, 450015040, 450015050, 450015060, 450015070, 450015080, 450015090, 450015100, 450015110, 450015120, 450015130, 450015140, 450015150, 450015160, 450015170, 450015180, 450015190, 450015200, 450015210, 450015220, 450015230, 450015240, 450015250, 450015260, 450015270, 450015280, 450015290, 450015300 },
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 

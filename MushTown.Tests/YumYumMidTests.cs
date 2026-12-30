@@ -38,7 +38,7 @@ public sealed class YumYumMidTests
         (Illiard5, 160, new[] { ("west00", Illiard4, "east00"), ("east00", Illiard6, "west00") }, new[] { (8642052, 45), (8642053, 36) }),
         (Illiard6, 160, new[] { ("west00", Illiard5, "east00"), ("east00", IlliardEdge, "west00") }, new[] { (8642053, 81) }),
         (IlliardEdge, 0, new[] { ("west00", Illiard6, "east00"), ("east00", FungosIn, "up00") }, Array.Empty<(int, int)>()),
-        (FungosIn, 0, new[] { ("up00", IlliardEdge, "east00"), ("west00", Fungos1, "east00") }, Array.Empty<(int, int)>()),
+        (FungosIn, 0, new[] { ("up00", IlliardEdge, "east00"), ("west00", Fungos1, "east00"), ("east00", 450015240, "west00") }, Array.Empty<(int, int)>()),
         (Fungos1, 160, new[] { ("east00", FungosIn, "west00"), ("west00", Fungos2, "east00") }, new[] { (8642054, 81) }),
         (Fungos2, 160, new[] { ("east00", Fungos1, "west00"), ("west00", Fungos3, "east00") }, new[] { (8642054, 45), (8642055, 36) }),
         (Fungos3, 160, new[] { ("east00", Fungos2, "west00"), ("west00", FungosSome, "east00") }, new[] { (8642055, 81) }),
@@ -48,7 +48,7 @@ public sealed class YumYumMidTests
     [TestMethod]
     public void MidMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [Village] = LoadMap(Village), [IlliardIn] = LoadMap(IlliardIn) };
+        var maps = new Dictionary<int, MapData> { [Village] = LoadMap(Village), [IlliardIn] = LoadMap(IlliardIn), [450015240] = LoadMap(450015240) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // YY1 cross-ticket link restored.

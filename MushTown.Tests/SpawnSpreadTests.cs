@@ -239,7 +239,13 @@ public sealed class SpawnSpreadTests
             [450015170] = 81, // 27 Stonepy WZ lives x 3
             [450015200] = 81, // 27 Kumpider WZ lives x 3
             [450015210] = 81, // 15 Kumpider + 12 Squirrelnon WZ lives x 3
-            [450015220] = 81 // 27 Squirrelnon WZ lives x 3
+            [450015220] = 81, // 27 Squirrelnon WZ lives x 3
+            [450015240] = 81, // 27 Kumpider WZ lives x 3 (T-20261230002436)
+            [450015250] = 81, // 12 Kumpider + 15 Squirrelnon WZ lives x 3
+            [450015260] = 81, // 27 Squirrelnon WZ lives x 3
+            [450015280] = 81, // 13 Potent Monkeyrog + 14 Potent Bunshroom WZ lives x 3
+            [450015290] = 81, // 14 Potent Lytone + 13 Potent Stonepy WZ lives x 3
+            [450015300] = 81 // 12 Potent Kumpider + 15 Potent Squirrelnon WZ lives x 3
         };
         // Only the open maps (lists/maps.json): the Arcane River raw exports
         // (T-20261229222811) sit in the same folder unopened and are checked by
@@ -269,8 +275,8 @@ public sealed class SpawnSpreadTests
                     Assert.AreEqual(life.Cy, fy, $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(90, mapsWithLife);
-        Assert.AreEqual(6943, total); // 2305 WZ lives x 3 + 28 single-point on 450002019 (Mushmom removed)
+        Assert.AreEqual(96, mapsWithLife);
+        Assert.AreEqual(7429, total); // 2467 WZ lives x 3 + 28 single-point on 450002019 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the
