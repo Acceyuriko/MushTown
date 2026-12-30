@@ -24,6 +24,8 @@ public sealed class LacheleinWestTests
     private const int Market = 450003330;
     private const int Plate1 = 450003340;
     private const int Plate2 = 450003350;
+    private const int Revelation1 = 450003400;
+    private const int Clocktower1 = 450003500;
 
     private static string Root => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", ".."));
 
@@ -40,6 +42,8 @@ public sealed class LacheleinWestTests
             ("out00", MutoDescent, "toLach"),
             ("in00", Hideout, "out00"),
             ("in01", Chicken1, "east00"),
+            ("in02", Revelation1, "west00"),
+            ("in03", Clocktower1, "bottom00"),
             ("in04", Canal, "out00"),
         }, Array.Empty<(int, int)>()),
         (Canal, 0, new[] { ("out00", MainStreet, "in04") }, Array.Empty<(int, int)>()),
@@ -58,7 +62,12 @@ public sealed class LacheleinWestTests
     [TestMethod]
     public void WestMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [MutoDescent] = LoadMap(MutoDescent) };
+        var maps = new Dictionary<int, MapData>
+        {
+            [MutoDescent] = LoadMap(MutoDescent),
+            [Revelation1] = LoadMap(Revelation1),
+            [Clocktower1] = LoadMap(Clocktower1),
+        };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // CC1 450002021 carries the new return portal to Lachelein Main Street.
@@ -99,11 +108,10 @@ public sealed class LacheleinWestTests
             }
         }
 
-        // Doors held for L2/A1 or no-target stay closed with no dead art.
+        // Doors held for A1 or no-target stay closed with no dead art.
         foreach (var (id, pn) in new[]
         {
-            (MainStreet, "in02"), (MainStreet, "in03"), (MainStreet, "pt_regionMove"),
-            (MainStreet, "dreambreaker00"), (Canal, "inv00"),
+            (MainStreet, "pt_regionMove"), (MainStreet, "dreambreaker00"), (Canal, "inv00"),
         })
         {
             var p = maps[id].Portals.Single(q => q.Pn == pn);

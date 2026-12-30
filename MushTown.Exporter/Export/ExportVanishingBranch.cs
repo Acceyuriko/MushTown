@@ -81,7 +81,7 @@ public static partial class Export
         // Main Street (450003000 out00, picking 450002021 over 270000000). Place it on the
         // reachable flat floor at x=120 (y=155), well clear of pt_muto (-380) and sp (-216).
         // Open single-candidate in01 -> 3300 and in04 -> 3010; preset in02 -> 3400 for L2.
-        // Leave 450003000 in03 (L2) and 450003010 inv00 (A1) untouched.
+        // Leave 450003010 inv00 (A1) untouched.
         var muto = maps[450002021];
         if (!muto.Portals.Any(p => p.Pn == "toLach"))
         {
@@ -100,6 +100,13 @@ public static partial class Export
         Open(450003000, "in01", 450003300, "east00");
         Open(450003000, "in04", 450003010, "out00");
         if (maps.ContainsKey(450003400)) Open(450003000, "in02", 450003400, "west00");
+        // L2 (T-20261230002438): open 3000 in03 -> 3500 bottom00 and single-candidate
+        // Nightmare Clocktower top00 exits (3530 top00 -> 3540 bottom00 is already fixed;
+        // 3540 top00 -> 450004000 stays closed as Lucid entry).
+        Open(450003000, "in03", 450003500, "bottom00");
+        Open(450003500, "top00", 450003510, "bottom00");
+        Open(450003510, "top00", 450003520, "bottom00");
+        Open(450003520, "top00", 450003530, "bottom00");
     }
 
     public static bool RunVanishingBranch(string outDir)

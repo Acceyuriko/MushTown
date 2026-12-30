@@ -84,7 +84,7 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var arcaneMaps = ListIds("arcane-maps");
         Assert.IsTrue(arcaneMaps.All(id => !open.Contains(id)), "an arcane raw map is in the open list");
-        Assert.AreEqual(357, arcaneMaps.Length);
+        Assert.AreEqual(346, arcaneMaps.Length);
         // Both lists stay strictly ascending: the mob loop relies on it.
         foreach (var (ids, name) in new[] { (arcaneMaps, "arcane-maps"), (ListIds("arcane-mobs"), "arcane-mobs") })
             for (int i = 1; i < ids.Length; i++)
@@ -112,18 +112,18 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var field = JsonSerializer.Serialize(LoadMap(450001010).Footholds);
         var rows = ReadCsv("plans/arcane-river-portals.csv").ToLookup(r => int.Parse(r["map_id"]));
-        // Twenty-four maps (the five passages in T-20261229222628, four cave maps in
+        // Twenty-eight maps (the five passages in T-20261229222628, four cave maps in
         // T-20261230002427, 450001240/450001250 in T-20261230002428, town north00 plus
         // 450001002/450014090 east00 in T-20261230002429, 450014130/450014200 in
         // T-20261230002430, 450014240 in T-20261230002431, 450002015/450002021/
         // 450002025 in T-20261230002432, 450002010 in T-20261230002433, 450015060 in
-        // T-20261230002434, 450015170 in T-20261230002435, and 450003000 in
-        // T-20261230002437) carry opened/preset CSV script gates; twenty-seven are
-        // opened into ordinary, walkable doors, while 450003000 in02 (L2 preset),
-        // 450003000 in03 (L2), 450002010 pt_out00 (no target), 450014240 east00
-        // (no target), 450015060 pt_regionMove (no target), 450002011-015 pt_StreamUp*,
-        // and the town's unrelated scripts stay closed.
-        var added = new[] { 450001000, 450001002, 450001005, 450001007, 450001100, 450001105, 450001107, 450001210, 450001215, 450001218, 450001219, 450001240, 450001250, 450002010, 450002015, 450002021, 450002025, 450003000, 450014090, 450014130, 450014200, 450014240, 450015060, 450015170 };
+        // T-20261230002434, 450015170 in T-20261230002435, 450003000 in
+        // T-20261230002437, and 450003500/3510/3520/3540 in T-20261230002438) carry
+        // opened/preset CSV script gates; thirty-two are opened into ordinary, walkable
+        // doors, while 450003540 top00 (Lucid entry), 450002010 pt_out00 (no target),
+        // 450014240 east00 (no target), 450015060 pt_regionMove (no target),
+        // 450002011-015 pt_StreamUp*, and the town's unrelated scripts stay closed.
+        var added = new[] { 450001000, 450001002, 450001005, 450001007, 450001100, 450001105, 450001107, 450001210, 450001215, 450001218, 450001219, 450001240, 450001250, 450002010, 450002015, 450002021, 450002025, 450003000, 450003500, 450003510, 450003520, 450003540, 450014090, 450014130, 450014200, 450014240, 450015060, 450015170 };
         // Four gates take the ground under x: 007 PCS00/PCS011 keep their WZ x
         // but snap y; 107 PCS00/PCS01 move x to the bottom floor and snap y.
         // The others keep their WZ x and y.
@@ -152,7 +152,12 @@ public sealed class ArcaneRiverExportTests
             [(450002025, "out00")] = (450015020, "west00", 1095, 138),
             [(450003000, "out00")] = (450002021, "toLach", -930, 80),
             [(450003000, "in01")] = (450003300, "east00", -386, 82),
+            [(450003000, "in02")] = (450003400, "west00", 2012, 77),
+            [(450003000, "in03")] = (450003500, "bottom00", 2779, 78),
             [(450003000, "in04")] = (450003010, "out00", 1197, 79),
+            [(450003500, "top00")] = (450003510, "bottom00", 1011, -2601),
+            [(450003510, "top00")] = (450003520, "bottom00", 1015, -2598),
+            [(450003520, "top00")] = (450003530, "bottom00", 935, -2596),
             [(450014090, "east00")] = (450014100, "west00", 1152, -219),
             [(450014130, "east00")] = (450014140, "west00", 1002, -209),
             [(450014200, "east00")] = (450014210, "west00", 1584, -2090),
@@ -162,6 +167,7 @@ public sealed class ArcaneRiverExportTests
                      .Concat(new[] { 450001003, 450001200, 450001211, 450001212, 450001213, 450001214, 450001216, 450001217, 450001230, 450001260, 450001261, 450001262 })
                      .Concat(new[] { 450002000, 450002001, 450002002, 450002003, 450002004, 450002005, 450002006, 450002007, 450002008, 450002009, 450002011, 450002012, 450002013, 450002014, 450002016, 450002017, 450002018, 450002019, 450002020, 450002023 })
                      .Concat(new[] { 450003010, 450003100, 450003200, 450003210, 450003220, 450003300, 450003310, 450003320, 450003330, 450003340, 450003350 })
+                     .Concat(new[] { 450003400, 450003410, 450003420, 450003430, 450003440, 450003450, 450003530 })
                      .Concat(new[] { 450014010, 450014020, 450014030, 450014040, 450014050, 450014060, 450014070, 450014080, 450014100, 450014110, 450014120 })
                      .Concat(new[] { 450014140, 450014150, 450014160, 450014170, 450014180, 450014190, 450014300, 450014310 })
                      .Concat(new[] { 450014210, 450014220, 450014230, 450014320 })
@@ -356,6 +362,16 @@ public sealed class ArcaneRiverExportTests
             foreach (var row in expected)
             {
                 var door = map.Portals.Single(p => p.Pn == row["pn"]);
+                // L2 (T-20261230002438) opens 3500/3510/3520 top00 into walkable pt=2 doors;
+                // VanishingFields_KeepOwnWzPortalsAndTerrain checks their exact links and art.
+                if (row["pn"] == "top00" && mapId is 450003500 or 450003510 or 450003520)
+                {
+                    Assert.AreEqual(PortalRules.Visible, door.Pt, $"map {mapId} door {door.Pn} pt");
+                    Assert.AreEqual((int.Parse(row["x"]), int.Parse(row["y"]), mapId + 10, "bottom00"),
+                        (door.X, door.Y, door.Tm, door.Tn), $"map {mapId} door {door.Pn}");
+                    Assert.IsTrue(door.Frames.Count > 0, $"map {mapId} door {door.Pn} has art");
+                    continue;
+                }
                 int pt = int.Parse(row["pt"]);
                 Assert.AreEqual(pt, door.Pt, $"map {mapId} door {door.Pn} pt");
                 Assert.AreEqual((int.Parse(row["x"]), int.Parse(row["y"]), int.Parse(row["tm"]), row["tn"]),

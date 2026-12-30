@@ -114,8 +114,8 @@ public class WorldMapDataTests
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 
-    // Lachelein west segment (T-20261230002437): WorldMap0823 opens the 12 west
-    // segment maps plus the already-open Lucid entry 450004000.
+    // Lachelein west and east segments (T-20261230002437, T-20261230002438):
+    // WorldMap0823 opens all 24 Lachelein maps (incl. Lucid entry 450004000).
     [TestMethod]
     public void ArcaneRiver_LacheleinHoldsOurMaps()
     {
@@ -127,10 +127,10 @@ public class WorldMapDataTests
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
         CollectionAssert.AreEqual(
-            new[] { "Lachelein Main Street", "Hideout", "Outlaw's Street 1", "Outlaw's Street 2", "Outlaw's Street 3", "Chicken Festival 1", "Chicken Festival 2", "Chicken Festival 3", "Noisy Market", "Victory Plate Street 1", "Victory Plate Street 2", "Nightmare Clocktower", "Lachelein Canal" },
+            new[] { "Lachelein Main Street", "Hideout", "Outlaw's Street 1", "Outlaw's Street 2", "Outlaw's Street 3", "Chicken Festival 1", "Chicken Festival 2", "Chicken Festival 3", "Noisy Market", "Victory Plate Street 1", "Victory Plate Street 2", "Revelation Place 1", "Revelation Place 2", "Revelation Place 3", "Bright Ballroom", "Occupied Dance Floor 1", "Occupied Dance Floor 2", "Nightmare Clocktower 1F", "Nightmare Clocktower 2F", "Nightmare Clocktower 3F", "Nightmare Clocktower 4F", "Nightmare Clocktower 5F", "Nightmare Clocktower", "Lachelein Canal" },
             ours.Select(n => n.Name).ToArray());
         CollectionAssert.AreEqual(
-            new[] { 450003000, 450003100, 450003200, 450003210, 450003220, 450003300, 450003310, 450003320, 450003330, 450003340, 450003350, 450004000, 450003010 },
+            new[] { 450003000, 450003100, 450003200, 450003210, 450003220, 450003300, 450003310, 450003320, 450003330, 450003340, 450003350, 450003400, 450003410, 450003420, 450003430, 450003440, 450003450, 450003500, 450003510, 450003520, 450003530, 450003540, 450004000, 450003010 },
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 

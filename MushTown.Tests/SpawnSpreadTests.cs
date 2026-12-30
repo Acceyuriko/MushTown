@@ -212,6 +212,16 @@ public sealed class SpawnSpreadTests
             [450003320] = 117, // 20 Gallina + 19 Gallus WZ lives x 3
             [450003340] = 120, // 40 Angry Victory Plate WZ lives x 3
             [450003350] = 120, // 40 Crooked Victory Plate WZ lives x 3
+            [450003400] = 93, // 31 Angry Masquerade Citizen WZ lives x 3 (T-20261230002438)
+            [450003410] = 81, // 27 Insane Masquerade Citizen WZ lives x 3
+            [450003420] = 75, // 12 Angry + 13 Insane Masquerade Citizen WZ lives x 3
+            [450003440] = 87, // 29 Weakened Dreamkeeper WZ lives x 3
+            [450003450] = 93, // 31 Red Dancing Shoes WZ lives x 3
+            [450003500] = 118, // 39 Dreamkeeper WZ lives x 3 + 1 kept single-point exception
+            [450003510] = 120, // 40 Dreamkeeper WZ lives x 3
+            [450003520] = 120, // 40 Blue-eyed Gargoyle WZ lives x 3
+            [450003530] = 120, // 40 Red-eyed Gargoyle WZ lives x 3
+            [450003540] = 120, // 20 Blue-eyed + 20 Red-eyed Gargoyle WZ lives x 3
             [450014020] = 78, // 26 Erda Rat WZ lives x 3 (T-20261230002429)
             [450014030] = 78, // 13 Erda Rat + 13 Monto WZ lives x 3
             [450014040] = 78, // 26 Monto WZ lives x 3
@@ -274,17 +284,19 @@ public sealed class SpawnSpreadTests
             foreach (var life in map.Life)
             {
                 // 450002019 keeps raw WZ (x, cy); 5 slope points sit ±1 px off their foothold line.
-                var ground = SceneMath.GroundBelow(map.Footholds, life.X, mapId == 450002019 ? life.Cy - 1 : life.Cy);
+                // 450003500 keeps raw WZ (270,-852) on a 2 px slope [269,270], 1 px above foothold y=-851.
+                bool rawSlope = mapId == 450002019 || (mapId == 450003500 && life.X == 270 && life.Cy == -852);
+                var ground = SceneMath.GroundBelow(map.Footholds, life.X, rawSlope ? life.Cy - 1 : life.Cy);
                 Assert.IsNotNull(ground, $"map {mapId}: life at ({life.X},{life.Cy}) has no ground");
                 int fy = SceneMath.FootholdY(ground, life.X);
-                if (mapId == 450002019)
+                if (rawSlope)
                     Assert.IsTrue(Math.Abs(life.Cy - fy) <= 1, $"map {mapId}: life at ({life.X},{life.Cy}) off ground y={fy}");
                 else
                     Assert.AreEqual(life.Cy, fy, $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(104, mapsWithLife);
-        Assert.AreEqual(8221, total); // 2731 WZ lives x 3 + 28 single-point on 450002019 (Mushmom removed)
+        Assert.AreEqual(114, mapsWithLife);
+        Assert.AreEqual(9248, total); // 3073 WZ lives x 3 + 28 single-point on 450002019 + 1 single-point on 450003500 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the
