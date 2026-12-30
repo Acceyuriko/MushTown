@@ -74,8 +74,8 @@ public class WorldMapDataTests
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 
-    // Chu Chu Island west segment (T-20261230002432): WorldMap0822 opens
-    // 450002000-003, 450002011-015, 450002021, 450002023, and 450002025.
+    // Chu Chu Island west and east segments (T-20261230002432, T-20261230002433):
+    // WorldMap0822 opens all 24 Chu Chu Island maps (450002000-020, 021, 023, 025).
     [TestMethod]
     public void ArcaneRiver_ChuChuIslandHoldsOurMaps()
     {
@@ -87,10 +87,10 @@ public class WorldMapDataTests
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
         CollectionAssert.AreEqual(
-            new[] { "Chu Chu Village", "Hill Path", "Mottled Forest 1", "Mottled Forest 2", "Chu Chu Village Entrance", "Torrent Zone 1", "Torrent Zone 2", "Torrent Zone 3", "Below the Falls", "Muto's Descent", "Quiet Village Path", "Back of Skywhale" },
+            new[] { "Chu Chu Village", "Hill Path", "Mottled Forest 1", "Mottled Forest 2", "Mottled Forest 3", "Within Five-Color Hill", "Dealie-Bobber Forest 1", "Dealie-Bobber Forest 2", "Bitty-Bobble Forest 1", "Bitty-Bobble Forest 2", "Slurpy Forest Depths", "Chu Chu Village Entrance", "Torrent Zone 1", "Torrent Zone 2", "Torrent Zone 3", "Below the Falls", "Mountain's Mouth", "Skywhale Mountainside 1", "Skywhale Mountainside 2", "Skywhale Peak", "Colossal Tail", "Muto's Descent", "Quiet Village Path", "Back of Skywhale" },
             ours.Select(n => n.Name).ToArray());
         CollectionAssert.AreEqual(
-            new[] { 450002000, 450002001, 450002002, 450002003, 450002011, 450002012, 450002013, 450002014, 450002015, 450002021, 450002023, 450002025 },
+            new[] { 450002000, 450002001, 450002002, 450002003, 450002004, 450002005, 450002006, 450002007, 450002008, 450002009, 450002010, 450002011, 450002012, 450002013, 450002014, 450002015, 450002016, 450002017, 450002018, 450002019, 450002020, 450002021, 450002023, 450002025 },
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 

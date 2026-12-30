@@ -36,8 +36,8 @@ public sealed class MapLifeIndexTests
     // (T-20261229222629, T-20261230002428), the cave segment maps
     // (T-20261230002427), the Reverse City entry, mid and end segment maps
     // (T-20261230002429, T-20261230002430, T-20261230002431), and the Chu Chu
-    // west segment maps (T-20261230002432) are listed in the panel data with a
-    // spawn index and their mobs, so their world-map nodes open them.
+    // west and east segment maps (T-20261230002432, T-20261230002433) are listed
+    // in the panel data with a spawn index and their mobs, so their world-map nodes open them.
     [TestMethod]
     public void SegmentMaps_AreListedWithTheirMobs()
     {
@@ -69,11 +69,23 @@ public sealed class MapLifeIndexTests
             [450002001] = new[] { 8642000 },
             [450002002] = new[] { 8642001 },
             [450002003] = new[] { 8642002 },
+            [450002004] = new[] { 8642002, 8642003 },
+            [450002005] = new[] { 8642003 },
+            [450002006] = new[] { 8642006 },
+            [450002007] = new[] { 8642007 },
+            [450002008] = new[] { 8642004 },
+            [450002009] = new[] { 8642005 },
+            [450002010] = new[] { 8642005, 8642007 },
             [450002011] = new[] { 8642008 },
             [450002012] = new[] { 8642009 },
             [450002013] = new[] { 8642010 },
             [450002014] = new[] { 8642010, 8642011 },
             [450002015] = new[] { 8642011 },
+            [450002016] = new[] { 8642012 },
+            [450002017] = new[] { 8642012, 8642013 },
+            [450002018] = new[] { 8642014 },
+            [450002019] = new[] { 8642013 },
+            [450002020] = new[] { 8642015 },
             [450014020] = new[] { 8641051 },
             [450014030] = new[] { 8641051, 8641052 },
             [450014040] = new[] { 8641052 },

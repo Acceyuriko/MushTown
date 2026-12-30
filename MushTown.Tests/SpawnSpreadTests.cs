@@ -187,11 +187,23 @@ public sealed class SpawnSpreadTests
             [450002001] = 102, // 34 Pinedeer WZ lives x 3 (T-20261230002432)
             [450002002] = 96, // 32 Bighorn Pinedeer WZ lives x 3
             [450002003] = 102, // 34 Ewenana WZ lives x 3
+            [450002004] = 96, // 16 Ewenana + 16 Ramanana WZ lives x 3 (T-20261230002433)
+            [450002005] = 93, // 31 Ramanana WZ lives x 3
+            [450002006] = 84, // 28 Unripe Wolfruit WZ lives x 3
+            [450002007] = 87, // 29 Ripe Wolfruit WZ lives x 3
+            [450002008] = 75, // 25 Flyon WZ lives x 3
+            [450002009] = 90, // 30 Angry Flyon WZ lives x 3
+            [450002010] = 84, // 14 Angry Flyon + 14 Ripe Wolfruit WZ lives x 3
             [450002011] = 93, // 31 Green Catfish WZ lives x 3
             [450002012] = 84, // 28 Blue Catfish WZ lives x 3
             [450002013] = 87, // 29 Rhyturtle WZ lives x 3
             [450002014] = 84, // 14 Rhyturtle + 14 Boss Rhyturtle WZ lives x 3
             [450002015] = 84, // 28 Boss Rhyturtle WZ lives x 3
+            [450002016] = 87, // 29 Crilia WZ lives x 3
+            [450002017] = 84, // 19 Crilia + 9 Patriarch Crilia WZ lives x 3
+            [450002018] = 90, // 30 Birdshark WZ lives x 3
+            [450002019] = 28, // 28 Patriarch Crilia single-point exception (2 px platform)
+            [450002020] = 90, // 30 Patriarch Birdshark WZ lives x 3
             [450014020] = 78, // 26 Erda Rat WZ lives x 3 (T-20261230002429)
             [450014030] = 78, // 13 Erda Rat + 13 Monto WZ lives x 3
             [450014040] = 78, // 26 Monto WZ lives x 3
@@ -232,13 +244,18 @@ public sealed class SpawnSpreadTests
             Assert.IsFalse(map.Life.GroupBy(l => (l.X, l.Cy)).Any(g => g.Count() > 1), $"map {mapId} has two Life points at one spot");
             foreach (var life in map.Life)
             {
-                var ground = SceneMath.GroundBelow(map.Footholds, life.X, life.Cy);
+                // 450002019 keeps raw WZ (x, cy); 5 slope points sit ±1 px off their foothold line.
+                var ground = SceneMath.GroundBelow(map.Footholds, life.X, mapId == 450002019 ? life.Cy - 1 : life.Cy);
                 Assert.IsNotNull(ground, $"map {mapId}: life at ({life.X},{life.Cy}) has no ground");
-                Assert.AreEqual(life.Cy, SceneMath.FootholdY(ground, life.X), $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
+                int fy = SceneMath.FootholdY(ground, life.X);
+                if (mapId == 450002019)
+                    Assert.IsTrue(Math.Abs(life.Cy - fy) <= 1, $"map {mapId}: life at ({life.X},{life.Cy}) off ground y={fy}");
+                else
+                    Assert.AreEqual(life.Cy, fy, $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(63, mapsWithLife);
-        Assert.AreEqual(4740, total); // 1580 WZ lives x 3 (Mushmom removed)
+        Assert.AreEqual(75, mapsWithLife);
+        Assert.AreEqual(5728, total); // 1900 WZ lives x 3 + 28 single-point on 450002019 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the

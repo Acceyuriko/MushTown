@@ -40,11 +40,12 @@ public sealed class ChuChuWestTests
             ("out01", HillPath, "in00"),
             ("out02", QuietPath, "in00"),
             ("out03", Entrance, "in00"),
+            ("out04", 450002016, "in00"),
             ("out05", BackSkywhale, "in00"),
         }, Array.Empty<(int, int)>()),
         (HillPath, 100, new[] { ("in00", Village, "out01"), ("out00", Forest1, "in00") }, new[] { (8642000, 102) }),
         (Forest1, 100, new[] { ("in00", HillPath, "out00"), ("out00", Forest2, "in00") }, new[] { (8642001, 96) }),
-        (Forest2, 100, new[] { ("in00", Forest1, "out00") }, new[] { (8642002, 102) }),
+        (Forest2, 100, new[] { ("in00", Forest1, "out00"), ("out00", 450002004, "in00") }, new[] { (8642002, 102) }),
         (Entrance, 130, new[] { ("in00", Village, "out03"), ("out00", Torrent1, "in00") }, new[] { (8642008, 93) }),
         (Torrent1, 130, new[] { ("in00", Entrance, "out00"), ("out00", Torrent2, "in00") }, new[] { (8642009, 84) }),
         (Torrent2, 130, new[] { ("in00", Torrent1, "out00"), ("out00", Torrent3, "in00") }, new[] { (8642010, 87) }),
@@ -58,7 +59,7 @@ public sealed class ChuChuWestTests
     [TestMethod]
     public void WestMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [DampFalls] = LoadMap(DampFalls) };
+        var maps = new Dictionary<int, MapData> { [DampFalls] = LoadMap(DampFalls), [450002004] = LoadMap(450002004), [450002016] = LoadMap(450002016) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // V2 -> CC1 preset link now enabled.
