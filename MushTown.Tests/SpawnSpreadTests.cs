@@ -184,6 +184,14 @@ public sealed class SpawnSpreadTests
             [450001260] = 111, // 37 Joyful WZ lives x 3 (T-20261229222629)
             [450001261] = 87, // 29 Soulful WZ lives x 3
             [450001262] = 108, // 36 Arma's Follower WZ lives x 3 (T-20261230002428)
+            [450002001] = 102, // 34 Pinedeer WZ lives x 3 (T-20261230002432)
+            [450002002] = 96, // 32 Bighorn Pinedeer WZ lives x 3
+            [450002003] = 102, // 34 Ewenana WZ lives x 3
+            [450002011] = 93, // 31 Green Catfish WZ lives x 3
+            [450002012] = 84, // 28 Blue Catfish WZ lives x 3
+            [450002013] = 87, // 29 Rhyturtle WZ lives x 3
+            [450002014] = 84, // 14 Rhyturtle + 14 Boss Rhyturtle WZ lives x 3
+            [450002015] = 84, // 28 Boss Rhyturtle WZ lives x 3
             [450014020] = 78, // 26 Erda Rat WZ lives x 3 (T-20261230002429)
             [450014030] = 78, // 13 Erda Rat + 13 Monto WZ lives x 3
             [450014040] = 78, // 26 Monto WZ lives x 3
@@ -229,8 +237,8 @@ public sealed class SpawnSpreadTests
                 Assert.AreEqual(life.Cy, SceneMath.FootholdY(ground, life.X), $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(55, mapsWithLife);
-        Assert.AreEqual(4008, total); // 1336 WZ lives x 3 (Mushmom removed)
+        Assert.AreEqual(63, mapsWithLife);
+        Assert.AreEqual(4740, total); // 1580 WZ lives x 3 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the

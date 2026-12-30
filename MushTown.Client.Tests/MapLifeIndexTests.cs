@@ -34,9 +34,10 @@ public sealed class MapLifeIndexTests
 
     // The ARC30/40 segment maps (T-20261229214935), the hidden maps
     // (T-20261229222629, T-20261230002428), the cave segment maps
-    // (T-20261230002427) and the Reverse City entry, mid and end segment maps
-    // (T-20261230002429, T-20261230002430, T-20261230002431) are listed in the
-    // panel data with a spawn index and their mobs, so their world-map nodes open them.
+    // (T-20261230002427), the Reverse City entry, mid and end segment maps
+    // (T-20261230002429, T-20261230002430, T-20261230002431), and the Chu Chu
+    // west segment maps (T-20261230002432) are listed in the panel data with a
+    // spawn index and their mobs, so their world-map nodes open them.
     [TestMethod]
     public void SegmentMaps_AreListedWithTheirMobs()
     {
@@ -65,6 +66,14 @@ public sealed class MapLifeIndexTests
             [450001260] = new[] { 8641013 },
             [450001261] = new[] { 8641014 },
             [450001262] = new[] { 8641015 },
+            [450002001] = new[] { 8642000 },
+            [450002002] = new[] { 8642001 },
+            [450002003] = new[] { 8642002 },
+            [450002011] = new[] { 8642008 },
+            [450002012] = new[] { 8642009 },
+            [450002013] = new[] { 8642010 },
+            [450002014] = new[] { 8642010, 8642011 },
+            [450002015] = new[] { 8642011 },
             [450014020] = new[] { 8641051 },
             [450014030] = new[] { 8641051, 8641052 },
             [450014040] = new[] { 8641052 },

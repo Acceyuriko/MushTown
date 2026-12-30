@@ -74,6 +74,26 @@ public class WorldMapDataTests
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 
+    // Chu Chu Island west segment (T-20261230002432): WorldMap0822 opens
+    // 450002000-003, 450002011-015, 450002021, 450002023, and 450002025.
+    [TestMethod]
+    public void ArcaneRiver_ChuChuIslandHoldsOurMaps()
+    {
+        var data = Load();
+        var byName = data.Maps.ToDictionary(m => m.Name);
+        var link = byName["WorldMap082"].Links.Single(l => l.ToolTip == "Chu Chu Island");
+        Assert.AreEqual("WorldMap0822", link.Target);
+        var page = byName["WorldMap0822"];
+        Assert.AreEqual("WorldMap082", page.Parent);
+        var ours = page.Nodes.Where(n => n.Ours).ToList();
+        CollectionAssert.AreEqual(
+            new[] { "Chu Chu Village", "Hill Path", "Mottled Forest 1", "Mottled Forest 2", "Chu Chu Village Entrance", "Torrent Zone 1", "Torrent Zone 2", "Torrent Zone 3", "Below the Falls", "Muto's Descent", "Quiet Village Path", "Back of Skywhale" },
+            ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(
+            new[] { 450002000, 450002001, 450002002, 450002003, 450002011, 450002012, 450002013, 450002014, 450002015, 450002021, 450002023, 450002025 },
+            ours.Select(n => n.Maps.Single()).ToArray());
+    }
+
     // The Maple World pages are the ones the file carried before the second world came.
     [TestMethod]
     public void MapleWorld_KeepsItsPages()

@@ -43,7 +43,7 @@ public static partial class Export
         if (maps.ContainsKey(450001230)) Open(450001219, "PS00", 450001230, "PV00");
         if (maps.ContainsKey(450001240)) Open(450001219, "PS01", 450001240, "PV00");
         Open(450001240, "PS00", 450001250, "PV00");
-        // CC1 preset: 250 PCS00 picks 450002015 (not 450001250/450002203); stays closed until CC1 opens it.
+        // CC1 preset: 250 PCS00 picks 450002015 (not 450001250/450002203); enabled now that CC1 opens it.
         // Move off WZ (8,456), which sits floating below VrBottom=230, onto the reachable cliff at x=-630 (y~68),
         // well clear of PV00 (-438) and NPC 3003143 (-323) and free of the upper Layer-2 island (starts at x=-299).
         if (maps.ContainsKey(450002015)) Open(450001250, "PCS00", 450002015, "pt_BackToArc1", -630);
@@ -68,6 +68,12 @@ public static partial class Export
                         p.Tm = id;
                         p.Frames = phFrames;
                     }
+        // CC1 (T-20261230002432): main return from Chu Chu back to Vanishing Journey,
+        // single-candidate 021 pt_muto -> 023 out00, and preset 025 out00 -> 450015020
+        // (stays closed until YY1 opens 450015020). 021/023 do not link 000 (L1 scope).
+        Open(450002015, "pt_BackToArc1", 450001250, "PCS00");
+        Open(450002021, "pt_muto", 450002023, "out00");
+        if (maps.ContainsKey(450015020)) Open(450002025, "out00", 450015020, "west00");
     }
 
     public static bool RunVanishingBranch(string outDir)

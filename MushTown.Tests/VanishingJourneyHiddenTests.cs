@@ -40,7 +40,7 @@ public sealed class VanishingJourneyHiddenTests
             ("PH00", Hideout, "PH01"), ("PH01", Hideout, "PH00") },
             new[] { (Follower230, 105) }),
         (CavesEnd, 0, new[] { ("PV00", SplitRoad, "PS01"), ("PS00", DampFalls, "PV00") }, Array.Empty<(int, int)>()),
-        (DampFalls, 0, new[] { ("PV00", CavesEnd, "PS00") }, Array.Empty<(int, int)>()),
+        (DampFalls, 0, new[] { ("PV00", CavesEnd, "PS00"), ("PCS00", 450002015, "pt_BackToArc1") }, Array.Empty<(int, int)>()),
         (HiddenCave, 80, new[] {
             ("PV00", Hideout, "PS00"),
             ("PH00", HiddenCave, "PH01"), ("PH01", HiddenCave, "PH00"),
@@ -56,6 +56,7 @@ public sealed class VanishingJourneyHiddenTests
             [Town] = LoadMap(Town),
             [ThreeDoors] = LoadMap(ThreeDoors),
             [SplitRoad] = LoadMap(SplitRoad),
+            [450002015] = LoadMap(450002015),
         };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
@@ -104,16 +105,17 @@ public sealed class VanishingJourneyHiddenTests
             }
         }
 
-        // 450001250 PCS00 stays preset (NoTarget, no dead art) until CC1 opens 450002015.
-        // Verify the preset relocation x=-630 lands on the cliff inside VrTop..VrBottom and clear of PV00/NPC 3003143.
+        // CC1 (T-20261230002432) enabled 450001250 PCS00 -> 450002015 pt_BackToArc1
+        // at the relocated cliff spot x=-630 (inside VrTop..VrBottom, clear of PV00/NPC 3003143).
         var falls = maps[DampFalls];
         var toChuChu = falls.Portals.Single(p => p.Pn == "PCS00");
-        Assert.AreEqual(PortalRules.NoTarget, toChuChu.Tm, "450001250 PCS00 stays preset/closed until CC1");
-        Assert.AreEqual(0, toChuChu.Frames.Count, "450001250 PCS00 has no dead art");
+        Assert.AreEqual((450002015, "pt_BackToArc1"), (toChuChu.Tm, toChuChu.Tn), "450001250 PCS00 -> 450002015");
+        Assert.AreEqual(-630, toChuChu.X, "450001250 PCS00 relocated x");
+        Assert.IsTrue(toChuChu.Frames.Count > 0, "450001250 PCS00 has art");
         var presetGround = SceneMath.GroundBelow(falls.Footholds, -630, falls.Info.VrTop);
-        Assert.IsNotNull(presetGround, "450001250 PCS00 preset ground at x=-630");
+        Assert.IsNotNull(presetGround, "450001250 PCS00 ground at x=-630");
         int presetY = SceneMath.FootholdY(presetGround!, -630);
-        Assert.IsTrue(presetY > falls.Info.VrTop && presetY < falls.Info.VrBottom, $"450001250 preset y={presetY} inside VR");
+        Assert.IsTrue(presetY > falls.Info.VrTop && presetY < falls.Info.VrBottom, $"450001250 y={presetY} inside VR");
         Assert.IsTrue(Math.Abs(-630 - falls.Portals.Single(p => p.Pn == "PV00").X) > 100, "clear of PV00");
         Assert.IsTrue(Math.Abs(-630 - falls.Npcs.Single(n => n.NpcId == 3003143).X) > 100, "clear of NPC 3003143");
     }

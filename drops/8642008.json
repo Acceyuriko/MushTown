@@ -1,0 +1,8 @@
+{
+  "MobId": 8642008,
+  "MesoMin": 1200,
+  "MesoMax": 1800,
+  "Items": [
+    { "Item": 2431174, "Chance": 0.1, "Count": 1 }
+  ]
+}
