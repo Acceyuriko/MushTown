@@ -39,7 +39,7 @@ public sealed class ReverseCityMidTests
         (450014170, 60, new[] { ("west00", Under3, "east00"), ("east00", Surface2, "west00") }, new[] { (8641055, 81) }),
         (Surface2, 60, new[] { ("west00", 450014170, "east00"), ("east00", 450014190, "west00") }, new[] { (8641055, 39), (8641056, 39) }),
         (450014190, 60, new[] { ("west00", Surface2, "east00"), ("east00", MTower1, "west00") }, new[] { (8641056, 81) }),
-        (MTower1, 0, new[] { ("west00", 450014190, "east00") }, Array.Empty<(int, int)>()),
+        (MTower1, 0, new[] { ("west00", 450014190, "east00"), ("east00", 450014210, "west00"), ("east01", 450014320, "west00") }, Array.Empty<(int, int)>()),
         (HiddenTrain, 100, new[] { ("west00", Train3, "east01") }, new[] { (8641066, 45), (8641067, 39) }),
         (HiddenUnder, 100, new[] { ("west00", Under3, "east01") }, new[] { (8641068, 45), (8641069, 39) }),
     };
@@ -47,7 +47,7 @@ public sealed class ReverseCityMidTests
     [TestMethod]
     public void MidMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [Refuge] = LoadMap(Refuge), [BarrsAbode] = LoadMap(BarrsAbode), [Train3] = LoadMap(Train3) };
+        var maps = new Dictionary<int, MapData> { [Refuge] = LoadMap(Refuge), [BarrsAbode] = LoadMap(BarrsAbode), [Train3] = LoadMap(Train3), [450014210] = LoadMap(450014210), [450014320] = LoadMap(450014320) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // RC1 cross-ticket links now restored.
@@ -87,10 +87,7 @@ public sealed class ReverseCityMidTests
             }
         }
 
-        // 450014200 east00 stays preset NoTarget until RC3 opens 450014210; pt00 stays placeholder.
-        var towerEast = maps[MTower1].Portals.Single(p => p.Pn == "east00");
-        Assert.AreEqual(PortalRules.NoTarget, towerEast.Tm, "450014200 east00 preset until RC3");
-        Assert.AreEqual(0, towerEast.Frames.Count, "450014200 east00 has no dead art");
+        // RC3 opened 450014200 east00 -> 450014210 and east01 -> 450014320; pt00 stays placeholder.
         Assert.AreEqual(PortalRules.NoTarget, maps[MTower1].Portals.Single(p => p.Pn == "pt00").Tm);
     }
 

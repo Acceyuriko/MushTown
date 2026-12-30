@@ -52,9 +52,22 @@ public static partial class Export
         Open(450001002, "east00", 450014010, "west00");
         Open(450014090, "east00", 450014100, "west00");
         // RC2 (T-20261230002430): skip story-map candidates (993176009/993176013);
-        // target fixed return portals confirm 140/210. Preset 200 -> 210 until RC3 opens 210.
+        // target fixed return portals confirm 140/210. Preset 200 -> 210 opens automatically in RC3.
         Open(450014130, "east00", 450014140, "west00");
         if (maps.ContainsKey(450014210)) Open(450014200, "east00", 450014210, "west00");
+        // RC3 (T-20261230002431): the 16 corner pt=10 portals on 450014210-230/320
+        // carry tm=999999999 in WZ with tn pointing to the opposite corner on the same
+        // map. Point tm at the map itself and attach ph/default frames so they work
+        // like 450001010 PH00/PH01 and VerifyLinks validates every landing.
+        var phFrames = maps[450001010].Portals.Single(p => p.Pn == "PH00").Frames;
+        foreach (int id in new[] { 450014210, 450014220, 450014230, 450014320 })
+            if (maps.TryGetValue(id, out var map))
+                foreach (var p in map.Portals)
+                    if (p.Pt == 10 && p.Tm == PortalRules.NoTarget && !string.IsNullOrEmpty(p.Tn))
+                    {
+                        p.Tm = id;
+                        p.Frames = phFrames;
+                    }
     }
 
     public static bool RunVanishingBranch(string outDir)
