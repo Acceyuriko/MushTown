@@ -44,7 +44,7 @@ public sealed class YumYumWestTests
         (Mush4, Village, 130, new[] { ("west00", Village, "east00"), ("east00", Mush5, "west00") }, new[] { (8642050, 81) }),
         (Mush5, Village, 130, new[] { ("west00", Mush4, "east00"), ("east00", Mush6, "west00") }, new[] { (8642050, 33), (8642051, 48) }),
         (Mush6, Village, 130, new[] { ("west00", Mush5, "east00"), ("east00", IlliardIn, "west00") }, new[] { (8642051, 81) }),
-        (IlliardIn, Village, 0, new[] { ("west00", Mush6, "east00"), ("east00", Illiard1, "west00") }, Array.Empty<(int, int)>()),
+        (IlliardIn, Village, 0, new[] { ("west00", Mush6, "east00"), ("east00", Illiard1, "west00"), ("east01", 450015150, "west00") }, Array.Empty<(int, int)>()),
         (Illiard1, Village, 160, new[] { ("west00", IlliardIn, "east00"), ("east00", Illiard2, "west00") }, new[] { (8642052, 81) }),
         (Illiard2, Village, 160, new[] { ("west00", Illiard1, "east00"), ("east00", Illiard3, "west00") }, new[] { (8642052, 39), (8642053, 42) }),
         (Illiard3, Village, 160, new[] { ("west00", Illiard2, "east00"), ("east00", IlliardSome, "west00") }, new[] { (8642053, 81) }),
@@ -54,7 +54,7 @@ public sealed class YumYumWestTests
     [TestMethod]
     public void WestMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [BackSkywhale] = LoadMap(BackSkywhale) };
+        var maps = new Dictionary<int, MapData> { [BackSkywhale] = LoadMap(BackSkywhale), [450015150] = LoadMap(450015150) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         // CC1 preset link now enabled.

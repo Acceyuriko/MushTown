@@ -74,6 +74,9 @@ public static partial class Export
         Open(450002015, "pt_BackToArc1", 450001250, "PCS00");
         Open(450002021, "pt_muto", 450002023, "out00");
         if (maps.ContainsKey(450015020)) Open(450002025, "out00", 450015020, "west00");
+        // YY2 (T-20261230002435): skip story-map candidate 993176803; target fixed return
+        // portal 450015180 west00 confirms 170 east00 -> 180 west00.
+        Open(450015170, "east00", 450015180, "west00");
     }
 
     public static bool RunVanishingBranch(string outDir)
