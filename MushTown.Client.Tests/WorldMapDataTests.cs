@@ -35,10 +35,11 @@ public class WorldMapDataTests
         Assert.AreEqual(3, data.Maps.Count(m => m.Parent == ""));
     }
 
-    // Arcane River lists Vanishing Journey, and that page holds the town, passages, the first
-    // field, the two branch maps, the ARC30/40 segment maps, the cave segment maps (450001200,
-    // 450001210-219) and the two hidden maps as the only nodes that open
-    // (T-20261229204608, T-20261229214935, T-20261229222629, T-20261230002427).
+    // Arcane River lists Vanishing Journey, and that page holds the town, entrance (450001003),
+    // passages, the first field, the two branch maps, the ARC30/40 segment maps, the cave segment
+    // maps (450001200, 450001210-219), Arma's Hideout/Cave's End/Damp Falls and the three hidden
+    // maps as the only nodes that open (T-20261229204608, T-20261229214935, T-20261229222629,
+    // T-20261230002427, T-20261230002428).
     [TestMethod]
     public void ArcaneRiver_VanishingJourneyHoldsOurMaps()
     {
@@ -49,8 +50,8 @@ public class WorldMapDataTests
         var page = byName["WorldMap0821"];
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
-        CollectionAssert.AreEqual(new[] { "Nameless Town", "Lakeshore", "Lake of Oblivion", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage", "Weathered Land of Rage and Sorrow", "Weathered Land of Sorrow", "Weathered Land of Sorrow and Joy", "Weathered Land of Joy", "Mirage Cliff", "Lakeshore", "Fire Zone Cliff", "Rock Zone", "Fire Rock Zone", "Fire Zone", "Fire Spirit Zone", "Spirit Zone", "Cave Entrance", "Forked Road 1", "Western Cave Path 1", "Western Cave Path 2", "Eastern Cave Path 1", "Eastern Cave Path 2", "Forked Road 2", "Below the Cave", "Above the Cave", "Cave Depths", "Split Road of Destiny", "Hidden Lakeshore", "Hidden Fire Zone" }, ours.Select(n => n.Name).ToArray());
-        CollectionAssert.AreEqual(new[] { 450001000, 450001005, 450001007, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001100, 450001105, 450001107, 450001110, 450001111, 450001112, 450001113, 450001114, 450001200, 450001210, 450001211, 450001212, 450001213, 450001214, 450001215, 450001216, 450001217, 450001218, 450001219, 450001260, 450001261 }, ours.Select(n => n.Maps.Single()).ToArray());
+        CollectionAssert.AreEqual(new[] { "Nameless Town", "Vanishing Journey Entrance", "Lakeshore", "Lake of Oblivion", "Weathered Land of Happiness", "Weathered Land of Happiness and Rage", "Weathered Land of Rage", "Weathered Land of Rage and Sorrow", "Weathered Land of Sorrow", "Weathered Land of Sorrow and Joy", "Weathered Land of Joy", "Mirage Cliff", "Lakeshore", "Fire Zone Cliff", "Rock Zone", "Fire Rock Zone", "Fire Zone", "Fire Spirit Zone", "Spirit Zone", "Cave Entrance", "Forked Road 1", "Western Cave Path 1", "Western Cave Path 2", "Eastern Cave Path 1", "Eastern Cave Path 2", "Forked Road 2", "Below the Cave", "Above the Cave", "Cave Depths", "Split Road of Destiny", "Arma's Hideout", "Cave's End", "Damp Falls", "Hidden Lakeshore", "Hidden Fire Zone", "Hidden Cave" }, ours.Select(n => n.Name).ToArray());
+        CollectionAssert.AreEqual(new[] { 450001000, 450001003, 450001005, 450001007, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001100, 450001105, 450001107, 450001110, 450001111, 450001112, 450001113, 450001114, 450001200, 450001210, 450001211, 450001212, 450001213, 450001214, 450001215, 450001216, 450001217, 450001218, 450001219, 450001230, 450001240, 450001250, 450001260, 450001261, 450001262 }, ours.Select(n => n.Maps.Single()).ToArray());
     }
 
     // The Maple World pages are the ones the file carried before the second world came.

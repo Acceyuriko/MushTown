@@ -24,9 +24,10 @@ public sealed class VanishingJourneyTests
         return JsonSerializer.Deserialize<MapData>(File.ReadAllText(path))!;
     }
 
-    // The town opens to Lakeshore and the first field. The field's cross doors are PV00
-    // back to the town and PV01/PV02 to the two branch maps; the mirror pads inside
-    // each map stay on that map. No door leads to a map we do not have.
+    // The town opens to the Vanishing Journey entrance (450001003), Lakeshore and
+    // the first field. The field's cross doors are PV00 back to the town and PV01/PV02
+    // to the two branch maps; the mirror pads inside each map stay on that map. No
+    // door leads to a map we do not have.
     [TestMethod]
     public void Doors_TownAndFieldOpenBothRoutes()
     {
@@ -35,7 +36,7 @@ public sealed class VanishingJourneyTests
 
         var townDoors = town.Portals.Where(p => p.Tm != PortalRules.NoTarget).ToList();
         CollectionAssert.AreEquivalent(
-            new[] { ("PV01", 450001005, "PV00"), ("PV02", Field, "PV00") },
+            new[] { ("PV00", 450001003, "PV01"), ("PV01", 450001005, "PV00"), ("PV02", Field, "PV00") },
             townDoors.Select(p => (p.Pn, p.Tm, p.Tn)).ToArray());
         Assert.IsTrue(townDoors.All(p => p.Frames.Count > 0));
 

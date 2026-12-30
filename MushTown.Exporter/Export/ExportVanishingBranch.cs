@@ -39,9 +39,14 @@ public static partial class Export
         Open(450001210, "PS00", 450001215, "PV00");
         Open(450001215, "PS00", 450001218, "PV00");
         Open(450001218, "PS00", 450001219, "PV00");
-        // V2 preset: open 219's exits automatically once 230/240 join the open map list.
+        // V2 (T-20261230002428): 219's exits open now that 230/240 are open, plus 240 PS00 -> 250 PV00.
         if (maps.ContainsKey(450001230)) Open(450001219, "PS00", 450001230, "PV00");
         if (maps.ContainsKey(450001240)) Open(450001219, "PS01", 450001240, "PV00");
+        Open(450001240, "PS00", 450001250, "PV00");
+        // CC1 preset: 250 PCS00 picks 450002015 (not 450001250/450002203); stays closed until CC1 opens it.
+        // Move off WZ (8,456), which sits floating below VrBottom=230, onto the reachable cliff at x=-630 (y~68),
+        // well clear of PV00 (-438) and NPC 3003143 (-323) and free of the upper Layer-2 island (starts at x=-299).
+        if (maps.ContainsKey(450002015)) Open(450001250, "PCS00", 450002015, "pt_BackToArc1", -630);
     }
 
     public static bool RunVanishingBranch(string outDir)

@@ -32,9 +32,10 @@ public sealed class MapLifeIndexTests
         }
     }
 
-    // The ARC30/40 segment maps (T-20261229214935), the two hidden maps
-    // (T-20261229222629) and the cave segment maps (T-20261230002427) are listed
-    // in the panel data with a spawn index and their mobs, so their world-map nodes open them.
+    // The ARC30/40 segment maps (T-20261229214935), the hidden maps
+    // (T-20261229222629, T-20261230002428) and the cave segment maps
+    // (T-20261230002427) are listed in the panel data with a spawn index and
+    // their mobs, so their world-map nodes open them.
     [TestMethod]
     public void SegmentMaps_AreListedWithTheirMobs()
     {
@@ -59,8 +60,10 @@ public sealed class MapLifeIndexTests
             [450001216] = new[] { 8641007 },
             [450001217] = new[] { 8641007 },
             [450001218] = new[] { 8641007 },
+            [450001230] = new[] { 8641012 },
             [450001260] = new[] { 8641013 },
             [450001261] = new[] { 8641014 },
+            [450001262] = new[] { 8641015 },
         };
         foreach (var (id, mobs) in expected)
         {

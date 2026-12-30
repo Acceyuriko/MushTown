@@ -28,7 +28,7 @@ public sealed class VanishingJourneyCaveTests
     }
 
     // Per cave map: ARC, every exported door (pn -> tm/tn), and exported life counts.
-    // 450001219 PS00/PS01 stay NoTarget until V2 opens 450001230/450001240.
+    // 450001219 PS00/PS01 opened in T-20261230002428 (V2) to 450001230/450001240.
     private static readonly (int Map, int Arc, (string Pn, int Tm, string Tn)[] Doors, (int Mob, int Count)[] Life)[] Specs =
     {
         (450001200, 0, new[] { ("PV01", 450001100, "PS00"), ("PV00", 450001210, "PV00") }, Array.Empty<(int, int)>()),
@@ -70,13 +70,13 @@ public sealed class VanishingJourneyCaveTests
             ("PH00", 450001218, "PH01"), ("PH01", 450001218, "PH00"),
             ("PH02", 450001218, "PH03"), ("PH03", 450001218, "PH02") },
             new[] { (TranquilErda, 45) }),
-        (450001219, 0, new[] { ("PV00", 450001218, "PS00") }, Array.Empty<(int, int)>()),
+        (450001219, 0, new[] { ("PV00", 450001218, "PS00"), ("PS00", 450001230, "PV00"), ("PS01", 450001240, "PV00") }, Array.Empty<(int, int)>()),
     };
 
     [TestMethod]
     public void CaveMaps_DoorsArcLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [Town] = LoadMap(Town), [Cliff] = LoadMap(Cliff) };
+        var maps = new Dictionary<int, MapData> { [Town] = LoadMap(Town), [Cliff] = LoadMap(Cliff), [450001230] = LoadMap(450001230), [450001240] = LoadMap(450001240) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         var cliffExit = maps[Cliff].Portals.Single(p => p.Pn == "PS00");
@@ -116,13 +116,9 @@ public sealed class VanishingJourneyCaveTests
             }
         }
 
-        // 450001219 exits to V2 stay closed (no target, no dead art) until 230/240 open.
-        foreach (string pn in new[] { "PS00", "PS01" })
-        {
-            var exit = maps[SplitRoad].Portals.Single(p => p.Pn == pn);
-            Assert.AreEqual(PortalRules.NoTarget, exit.Tm, $"450001219 {pn} stays preset/closed");
-            Assert.AreEqual(0, exit.Frames.Count, $"450001219 {pn} has no dead art");
-        }
+        // 450001219 exits opened to V2 (450001230/450001240).
+        Assert.AreEqual((450001230, "PV00"), (maps[SplitRoad].Portals.Single(p => p.Pn == "PS00").Tm, maps[SplitRoad].Portals.Single(p => p.Pn == "PS00").Tn));
+        Assert.AreEqual((450001240, "PV00"), (maps[SplitRoad].Portals.Single(p => p.Pn == "PS01").Tm, maps[SplitRoad].Portals.Single(p => p.Pn == "PS01").Tn));
     }
 
     [TestMethod]

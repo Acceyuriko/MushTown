@@ -84,7 +84,7 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var arcaneMaps = ListIds("arcane-maps");
         Assert.IsTrue(arcaneMaps.All(id => !open.Contains(id)), "an arcane raw map is in the open list");
-        Assert.AreEqual(455, arcaneMaps.Length);
+        Assert.AreEqual(450, arcaneMaps.Length);
         // Both lists stay strictly ascending: the mob loop relies on it.
         foreach (var (ids, name) in new[] { (arcaneMaps, "arcane-maps"), (ListIds("arcane-mobs"), "arcane-mobs") })
             for (int i = 1; i < ids.Length; i++)
@@ -112,13 +112,14 @@ public sealed class ArcaneRiverExportTests
         var open = ListIds("maps").ToHashSet();
         var field = JsonSerializer.Serialize(LoadMap(450001010).Footholds);
         var rows = ReadCsv("plans/arcane-river-portals.csv").ToLookup(r => int.Parse(r["map_id"]));
-        // Nine maps (the five passages opened in T-20261229222628 plus the four cave maps
-        // opened/preset in T-20261230002427) carry CSV script gates; eleven are opened into
-        // ordinary, walkable doors, while 450001219 PS00/PS01 stay preset NoTarget until V2.
-        var added = new[] { 450001005, 450001007, 450001100, 450001105, 450001107, 450001210, 450001215, 450001218, 450001219 };
+        // Eleven maps (the five passages opened in T-20261229222628, the four cave maps
+        // in T-20261230002427, and 450001240/450001250 in T-20261230002428) carry CSV script
+        // gates; fourteen are opened into ordinary, walkable doors, while 450001250 PCS00
+        // stays preset NoTarget until CC1 opens 450002015.
+        var added = new[] { 450001005, 450001007, 450001100, 450001105, 450001107, 450001210, 450001215, 450001218, 450001219, 450001240, 450001250 };
         // Four gates take the ground under x: 007 PCS00/PCS011 keep their WZ x
         // but snap y; 107 PCS00/PCS01 move x to the bottom floor and snap y.
-        // The others (005 PS00, 105 PS00/PS01, 100 PS00, 210/215/218 PS00) keep their WZ x and y.
+        // The others keep their WZ x and y.
         // Open snaps y whenever it is given an x, even when x equals the WZ value.
         var links = new Dictionary<(int, string), (int Target, string Landing, int X, int? WzY)>
         {
@@ -133,9 +134,12 @@ public sealed class ArcaneRiverExportTests
             [(450001210, "PS00")] = (450001215, "PV00", 1260, -30),
             [(450001215, "PS00")] = (450001218, "PV00", 1578, -36),
             [(450001218, "PS00")] = (450001219, "PV00", 1570, 176),
+            [(450001219, "PS00")] = (450001230, "PV00", 607, 176),
+            [(450001219, "PS01")] = (450001240, "PV00", 607, -69),
+            [(450001240, "PS00")] = (450001250, "PV00", 952, 176),
         };
         foreach (int id in added.Concat(Enumerable.Range(450001011, 6)).Concat(Enumerable.Range(450001110, 5))
-                     .Concat(new[] { 450001200, 450001211, 450001212, 450001213, 450001214, 450001216, 450001217, 450001260, 450001261 }))
+                     .Concat(new[] { 450001003, 450001200, 450001211, 450001212, 450001213, 450001214, 450001216, 450001217, 450001230, 450001260, 450001261, 450001262 }))
         {
             Assert.IsTrue(open.Contains(id));
             var map = LoadMap(id);
@@ -242,9 +246,8 @@ public sealed class ArcaneRiverExportTests
                     continue;
                 }
                 bool lands = target.Portals.Any(q => q.Pn == p.Tn);
-                // The town still has no PV00 for 003 and Limina has one missing landing.
-                bool known = (mapId, p.Pn) is (450001003, "PV01")
-                    or (450012310, "west00");
+                // Limina has one missing landing (450012310 west00 -> est00 typo).
+                bool known = (mapId, p.Pn) is (450012310, "west00");
                 Assert.IsTrue(lands || known, $"map {mapId} door {p.Pn} -> {p.Tm}/{p.Tn} has no landing portal");
             }
         }
