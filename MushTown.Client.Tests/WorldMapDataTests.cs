@@ -54,7 +54,8 @@ public class WorldMapDataTests
         CollectionAssert.AreEqual(new[] { 450001000, 450001003, 450001005, 450001007, 450001010, 450001011, 450001012, 450001013, 450001014, 450001015, 450001016, 450001100, 450001105, 450001107, 450001110, 450001111, 450001112, 450001113, 450001114, 450001200, 450001210, 450001211, 450001212, 450001213, 450001214, 450001215, 450001216, 450001217, 450001218, 450001219, 450001230, 450001240, 450001250, 450001260, 450001261, 450001262, 450001002 }, ours.Select(n => n.Maps.Single()).ToArray());
     }
 
-    // Reverse City entry segment (T-20261230002429): WorldMap0828 opens 450014010-120 only.
+    // Reverse City entry and mid segments (T-20261230002429, T-20261230002430):
+    // WorldMap0828 opens 450014010-200, 450014300, and 450014310.
     [TestMethod]
     public void ArcaneRiver_ReverseCityHoldsOurMaps()
     {
@@ -66,10 +67,10 @@ public class WorldMapDataTests
         Assert.AreEqual("WorldMap082", page.Parent);
         var ours = page.Nodes.Where(n => n.Ours).ToList();
         CollectionAssert.AreEqual(
-            new[] { "Subway Tunnel Entrance", "Subway Tunnel 1", "Subway Tunnel 2", "Subway Tunnel 3", "Subway Tunnel Refuge", "Subway Tunnel 4", "Subway Tunnel 5", "Subway Tunnel 6", "Barr's Abode", "T-Boy's Research Train 1", "T-Boy's Research Train 2", "T-Boy's Research Train 3" },
+            new[] { "Subway Tunnel Entrance", "Subway Tunnel 1", "Subway Tunnel 2", "Subway Tunnel 3", "Subway Tunnel Refuge", "Subway Tunnel 4", "Subway Tunnel 5", "Subway Tunnel 6", "Barr's Abode", "T-Boy's Research Train 1", "T-Boy's Research Train 2", "T-Boy's Research Train 3", "Remote Subway Tunnel", "Underground Train 1", "Underground Train 2", "Underground Train 3", "Surface Train 1", "Surface Train 2", "Surface Train 3", "M Tower 1", "Hidden Research Train", "Hidden Underground Train" },
             ours.Select(n => n.Name).ToArray());
         CollectionAssert.AreEqual(
-            new[] { 450014010, 450014020, 450014030, 450014040, 450014050, 450014060, 450014070, 450014080, 450014090, 450014100, 450014110, 450014120 },
+            new[] { 450014010, 450014020, 450014030, 450014040, 450014050, 450014060, 450014070, 450014080, 450014090, 450014100, 450014110, 450014120, 450014130, 450014140, 450014150, 450014160, 450014170, 450014180, 450014190, 450014200, 450014300, 450014310 },
             ours.Select(n => n.Maps.Single()).ToArray());
     }
 

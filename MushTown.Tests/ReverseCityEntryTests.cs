@@ -39,16 +39,16 @@ public sealed class ReverseCityEntryTests
         (450014060, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", Refuge, "east00"), ("east00", 450014070, "west00") }, new[] { (8641051, 78) }),
         (450014070, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", 450014060, "east00"), ("east00", 450014080, "west00") }, new[] { (8641051, 42), (8641052, 39) }),
         (450014080, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", 450014070, "east00"), ("east00", BarrsAbode, "west00") }, new[] { (8641052, 78) }),
-        (BarrsAbode, 0, Refuge, PortalRules.NoTarget, new[] { ("west00", 450014080, "east00"), ("east00", Train1, "west00") }, Array.Empty<(int, int)>()),
+        (BarrsAbode, 0, Refuge, PortalRules.NoTarget, new[] { ("west00", 450014080, "east00"), ("east00", Train1, "west00"), ("east01", 450014130, "west00") }, Array.Empty<(int, int)>()),
         (Train1, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", BarrsAbode, "east00"), ("east00", Train2, "west00") }, new[] { (8641053, 81) }),
         (Train2, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", Train1, "east00"), ("east00", Train3, "west00") }, new[] { (8641053, 42), (8641054, 42) }),
-        (Train3, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", Train2, "east00") }, new[] { (8641054, 81) }),
+        (Train3, 40, Refuge, PortalRules.NoTarget, new[] { ("west00", Train2, "east00"), ("east01", 450014300, "west00") }, new[] { (8641054, 81) }),
     };
 
     [TestMethod]
     public void ReverseCityMaps_DoorsArcReturnsLifeAndGrounds()
     {
-        var maps = new Dictionary<int, MapData> { [Town] = LoadMap(Town) };
+        var maps = new Dictionary<int, MapData> { [Town] = LoadMap(Town), [450014130] = LoadMap(450014130), [450014300] = LoadMap(450014300) };
         foreach (var spec in Specs) maps[spec.Map] = LoadMap(spec.Map);
 
         var north = maps[Town].Portals.Single(p => p.Pn == "north00");

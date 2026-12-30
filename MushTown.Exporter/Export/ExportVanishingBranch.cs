@@ -51,6 +51,10 @@ public static partial class Export
         Open(450001000, "north00", 450001002, "west00");
         Open(450001002, "east00", 450014010, "west00");
         Open(450014090, "east00", 450014100, "west00");
+        // RC2 (T-20261230002430): skip story-map candidates (993176009/993176013);
+        // target fixed return portals confirm 140/210. Preset 200 -> 210 until RC3 opens 210.
+        Open(450014130, "east00", 450014140, "west00");
+        if (maps.ContainsKey(450014210)) Open(450014200, "east00", 450014210, "west00");
     }
 
     public static bool RunVanishingBranch(string outDir)

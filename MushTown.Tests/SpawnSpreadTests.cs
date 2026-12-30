@@ -192,7 +192,15 @@ public sealed class SpawnSpreadTests
             [450014080] = 78, // 26 Monto WZ lives x 3
             [450014100] = 81, // 27 Seeker T-Drone A WZ lives x 3
             [450014110] = 84, // 14 Seeker T-Drone A + 14 B WZ lives x 3
-            [450014120] = 81 // 27 Seeker T-Drone B WZ lives x 3
+            [450014120] = 81, // 27 Seeker T-Drone B WZ lives x 3
+            [450014140] = 78, // 26 Combat T-Drone A WZ lives x 3 (T-20261230002430)
+            [450014150] = 78, // 16 Combat T-Drone A + 10 B WZ lives x 3
+            [450014160] = 81, // 27 Combat T-Drone B WZ lives x 3
+            [450014170] = 81, // 27 Combat T-Drone A WZ lives x 3
+            [450014180] = 78, // 13 Combat T-Drone A + 13 B WZ lives x 3
+            [450014190] = 81, // 27 Combat T-Drone B WZ lives x 3
+            [450014300] = 84, // 15 Strong Seeker A + 13 B WZ lives x 3
+            [450014310] = 84 // 15 Strong Combat A + 13 B WZ lives x 3
         };
         // Only the open maps (lists/maps.json): the Arcane River raw exports
         // (T-20261229222811) sit in the same folder unopened and are checked by
@@ -217,8 +225,8 @@ public sealed class SpawnSpreadTests
                 Assert.AreEqual(life.Cy, SceneMath.FootholdY(ground, life.X), $"map {mapId}: life at ({life.X},{life.Cy}) is not on its ground");
             }
         }
-        Assert.AreEqual(43, mapsWithLife);
-        Assert.AreEqual(2946, total); // 982 WZ lives x 3 (Mushmom removed)
+        Assert.AreEqual(51, mapsWithLife);
+        Assert.AreEqual(3591, total); // 1197 WZ lives x 3 (Mushmom removed)
     }
 
     // The real narrow platforms use 84, 83 and 16 px. The gap is still the
